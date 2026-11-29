@@ -13,7 +13,7 @@ const SITE_URL = 'https://ejemplo.com/ergovida/';
 ```
 
 ### APK en Google Drive
-Ya hay un APK compilado en `descargas/ErgoVida-v1.0.0-release.apk` (**153,4 MB**, SHA-256 `5AD06FFBFFA03A5BE92207E5BE6AAAA0DF163E67710450D34F5EB59A3FD77165`). Está compilado para **Android arm64** (la mayoría de los celulares actuales) e incluye la corrección del arranque en Android (pantalla negra). No lo subas a la landing: el botón debe apuntar a Drive.
+Ya hay un APK compilado en `descargas/ErgoVida-v1.0.0-release.apk` (**154,1 MB**, SHA-256 `7916DBC2BB769E1204CC6B38F01BB3CBB1BD0866DB4584D75812DA70F00F9E39`, compilado el 28/11/2026). Está compilado para **Android arm64** (la mayoría de los celulares actuales), incluye la corrección del arranque en Android (pantalla negra), la gráfica semanal de pausas del panel SST con metas personalizables y los recordatorios como notificaciones reales del celular (programadas localmente y, si el servidor lo tiene activo, también push FCM). No lo subas a la landing: el botón debe apuntar a Drive.
 
 1. Sube el APK a Drive.
 2. Clic derecho → **Compartir** → **Cualquier persona con el enlace puede verlo** → copiar enlace.

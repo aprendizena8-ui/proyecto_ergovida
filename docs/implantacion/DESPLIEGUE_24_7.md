@@ -147,23 +147,38 @@ abierta. Si el servidor se reinicia, systemd lo levanta otra vez.
    servicio > Generar nueva clave privada.
 4. Guarda el JSON fuera del repositorio y apunta
    `FIREBASE_SERVICE_ACCOUNT_PATH` a ese archivo.
-5. Compila la app con los datos publicos de Firebase:
+5. Compila la app apuntando al backend publico:
 
 ```powershell
 flutter build apk --release `
-  --dart-define=API_BASE_URL=https://tu-dominio.com/api `
-  --dart-define=FIREBASE_API_KEY=... `
-  --dart-define=FIREBASE_APP_ID=... `
-  --dart-define=FIREBASE_MESSAGING_SENDER_ID=... `
-  --dart-define=FIREBASE_PROJECT_ID=... `
-  --dart-define=FIREBASE_STORAGE_BUCKET=...
+  --dart-define=API_BASE_URL=https://tu-dominio.com/api
 ```
 
-`API_BASE_URL` debe apuntar al backend publico y terminar en `/api`. Si se
-omite, la app usa las URLs locales de desarrollo. Sin los datos de Firebase
-la app sigue funcionando y los recordatorios llegan solo por correo. Los
-permisos Android `INTERNET` y `POST_NOTIFICATIONS` ya estan declarados en el
-manifest.
+En Android los datos publicos de Firebase ya estan incluidos en el APK como
+respaldo (`android/app/google-services.json`), asi que no hace falta pasar los
+`FIREBASE_*` al compilar. Si se pasan, tienen prioridad. `API_BASE_URL` debe
+apuntar al backend publico y terminar en `/api`; si se omite, la app usa las
+URLs locales de desarrollo.
+
+En el servidor debes configurar ademas:
+
+```env
+FCM_ENABLED=true
+FIREBASE_SERVICE_ACCOUNT_PATH=/ruta/fuera-del-repo/cuenta-servicio.json
+FIREBASE_PROJECT_ID=ergovida
+RECORDATORIOS_SCHEDULER_ENABLED=true
+```
+
+Sin `FCM_ENABLED=true` y la cuenta de servicio, el backend solo enviara correo.
+Aun asi, la app programa los recordatorios directamente en el celular con
+`flutter_local_notifications`, por lo que el aviso llega a la barra de
+notificaciones aunque el servidor no envie push. Esa programacion se hace la
+primera vez que el usuario entra al dashboard; si el usuario detiene la app
+forzosamente, Android cancela las alarmas (comportamiento del sistema).
+Los permisos Android `INTERNET`, `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM` y
+`RECEIVE_BOOT_COMPLETED` ya estan declarados en el manifest. La app muestra el
+aviso tambien cuando esta abierta y el nombre `ErgoVida` aparece como origen de
+la notificacion.
 
 En iOS, ademas de los datos de Firebase, debes subir la clave APNs al
 proyecto de Firebase y habilitar la capacidad Push Notifications en Xcode.

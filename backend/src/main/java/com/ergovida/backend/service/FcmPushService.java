@@ -113,7 +113,12 @@ public class FcmPushService {
             if (datos != null && !datos.isEmpty()) {
                 mensaje.put("data", datos);
             }
-            mensaje.put("android", Map.of("priority", "HIGH"));
+            mensaje.put("android", Map.of(
+                    "priority", "HIGH",
+                    "notification", Map.of(
+                            "notificationPriority", "PRIORITY_HIGH",
+                            "defaultSound", true,
+                            "visibility", "PUBLIC")));
             mensaje.put(
                     "apns",
                     Map.of(

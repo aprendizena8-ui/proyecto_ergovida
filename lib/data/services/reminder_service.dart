@@ -7,6 +7,7 @@ import '../models/recordatorio_global_model.dart';
 import '../models/user_model.dart';
 import 'desktop_notification_service.dart';
 import 'horario_service.dart';
+import 'local_notification_service.dart';
 import 'profile_preferences.dart';
 import 'recordatorio_global_service.dart';
 
@@ -47,6 +48,7 @@ class ReminderService {
     _horarios = const [];
     _globales = const [];
     _ticks = 0;
+    await LocalNotificationService.instance.cancelarTodo();
   }
 
   Future<void> refresh() {
@@ -76,18 +78,76 @@ class ReminderService {
 
     if (!_recordatorios) {
       _horarios = const [];
+    } else {
+      final data = await _horarioService.obtenerPorUsuario(usuarioId);
+      if (_usuarioId != usuarioId) return;
+
+      _horarios = data
+          .whereType<Map>()
+          .map(
+            (item) => _ReminderTime.fromJson(Map<String, dynamic>.from(item)),
+          )
+          .whereType<_ReminderTime>()
+          .toSet()
+          .toList();
+    }
+
+    await _programarAvisosEnCelular();
+  }
+
+  /// Programa los avisos en el sistema operativo para que lleguen a la barra
+  /// de notificaciones aunque la app esté cerrada.
+  Future<void> _programarAvisosEnCelular() async {
+    if (!_notificaciones) {
+      await LocalNotificationService.instance.cancelarTodo();
       return;
     }
 
-    final data = await _horarioService.obtenerPorUsuario(usuarioId);
-    if (_usuarioId != usuarioId) return;
+    final avisos = <NotificacionProgramada>[];
 
-    _horarios = data
-        .whereType<Map>()
-        .map((item) => _ReminderTime.fromJson(Map<String, dynamic>.from(item)))
-        .whereType<_ReminderTime>()
-        .toSet()
-        .toList();
+    if (_recordatorios) {
+      for (final horario in _horarios) {
+        avisos.add(
+          NotificacionProgramada(
+            id: horario.hour * 60 + horario.minute,
+            titulo: 'ErgoVida - Tu pausa activa',
+            cuerpo:
+                'Es momento de tu pausa activa de las ${horario.label}. '
+                'Estira el cuerpo y descansa la vista.',
+            hour: horario.hour,
+            minute: horario.minute,
+          ),
+        );
+      }
+    }
+
+    for (final global in _globales) {
+      final partes = global.hora.split(':');
+      if (partes.length < 2) continue;
+      final hora = int.tryParse(partes[0]);
+      final minuto = int.tryParse(partes[1]);
+      if (hora == null || minuto == null) continue;
+
+      final dias = global.diasSemana
+          .split(',')
+          .map((dia) => int.tryParse(dia.trim()))
+          .whereType<int>()
+          .where((dia) => dia >= 1 && dia <= 7)
+          .toSet();
+
+      avisos.add(
+        NotificacionProgramada(
+          id: 50000 + global.id,
+          titulo: 'ErgoVida - Recordatorio de bienestar',
+          cuerpo: global.mensaje,
+          hour: hora,
+          minute: minuto,
+          dias: dias,
+        ),
+      );
+    }
+
+    await LocalNotificationService.instance.programar(avisos);
   }
 
   Future<void> checkNow() => _tick();

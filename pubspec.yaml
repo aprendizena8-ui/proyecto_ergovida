@@ -53,6 +53,8 @@ dependencies:
   desktop_tray: ^2026.6.25
   launch_at_startup: ^0.5.1
   window_manager: ^0.5.2
+  flutter_local_notifications: 22.3.3
+  timezone: ^0.11.2
 
 dev_dependencies:
   flutter_test:
