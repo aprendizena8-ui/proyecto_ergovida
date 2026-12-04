@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import '../../core/constants/activity_types.dart';
 import '../../core/theme/app_responsive.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/models/plan_semanal_model.dart';
 import '../../data/models/user_model.dart';
 import '../../data/services/auth_service.dart';
 import '../../data/services/desktop_notification_service.dart';
 import '../../data/services/ejercicio_service.dart';
 import '../../data/services/estadisticas_service.dart';
 import '../../data/services/pausa_service.dart';
+import '../../data/services/plan_semanal_service.dart';
 import '../../data/services/push_service.dart';
 import '../../data/services/reminder_service.dart';
 import '../../data/services/wellness_service.dart';
@@ -43,9 +45,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final PausaService _pausaService = PausaService();
   final EjercicioService _ejercicioService = EjercicioService();
   final WellnessService _wellnessService = WellnessService();
+  final PlanSemanalService _planSemanalService = PlanSemanalService();
 
   UserModel? _usuario;
   WellnessData _bienestar = WellnessData.empty();
+  PlanDia? _planHoy;
   int _pausas = 0;
   int _completados = 0;
   int _minutos = 0;
@@ -62,9 +66,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       UserModel.normalizarRol(_usuario?.rol ?? AuthService.usuarioRol) ==
       'LIDER_SST';
 
-  int get _metaDiaria => _bienestar.dailyGoal;
+  bool get _hayPlanHoy => _planHoy?.hayPlan == true;
+  int get _metaDiaria =>
+      _hayPlanHoy ? (_planHoy?.metaTotal ?? 0) : _bienestar.dailyGoal;
+  int get _realizadoMeta =>
+      _hayPlanHoy ? (_planHoy?.realizadoTotal ?? 0) : _pausasHoy;
   double get _progresoMeta =>
-      _metaDiaria <= 0 ? 0 : (_pausasHoy / _metaDiaria).clamp(0.0, 1.0);
+      _metaDiaria <= 0 ? 0 : (_realizadoMeta / _metaDiaria).clamp(0.0, 1.0);
   int get _rachaTotal {
     final local = _bienestar.streak;
     return local > _racha ? local : _racha;
@@ -109,15 +117,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (mounted) setState(() => _cargando = true);
 
     final bienestar = await _wellnessService.load(_usuarioId);
-    final resultados = await Future.wait([
+    final resultados = await Future.wait<dynamic>([
       _estadisticasService.obtenerPorUsuario(_usuarioId),
       _pausaService.obtenerPorUsuario(_usuarioId),
       _ejercicioService.obtenerEjercicios(),
+      _planSemanalService.obtenerPlanDia(),
     ]);
 
-    final estadisticas = resultados[0];
-    final pausas = resultados[1];
-    final ejercicios = resultados[2];
+    final estadisticas = resultados[0] as List<dynamic>;
+    final pausas = resultados[1] as List<dynamic>;
+    final ejercicios = resultados[2] as List<dynamic>;
+    final planHoy = resultados[3] as PlanDia;
 
     final nombres = <String, String>{};
     for (final e in ejercicios.whereType<Map>()) {
@@ -196,6 +206,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() {
       _bienestar = bienestar;
+      _planHoy = planHoy;
       _pausas = pausasTotales;
       _completados = completadas;
       _minutos = minutosTotales;
@@ -316,7 +327,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 const SizedBox(height: 14),
                 _sheetRow(
                   Icons.check_circle_rounded,
-                  '$_pausasHoy de $_metaDiaria pausas completadas',
+                  '$_realizadoMeta de $_metaDiaria hechos hoy',
                   AppPalette.teal,
                 ),
                 _sheetRow(
@@ -380,6 +391,185 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
+  Widget _planHoyCard(bool isDark) {
+    final textPrimary = isDark ? Colors.white : brandText;
+    final textSecondary = isDark ? const Color(0xFFCBD5E1) : brandMuted;
+    final plan = _planHoy;
+    final hayPlan = plan != null && plan.hayPlan;
+
+    if (!hayPlan) {
+      return AppSurface(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            IconBadge(
+              icon: Icons.event_available_rounded,
+              color: AppPalette.blue,
+              size: 40,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Meta de hoy',
+                    style: TextStyle(
+                      color: textPrimary,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Hoy no tienes ejercicios asignados por el Líder SST. '
+                    'Puedes continuar con tus pausas activas como siempre.',
+                    style: TextStyle(
+                      color: textSecondary,
+                      fontSize: 11.5,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final progreso = plan.metaTotal <= 0
+        ? 0.0
+        : (plan.realizadoTotal / plan.metaTotal).clamp(0.0, 1.0);
+    final color = plan.completo
+        ? const Color(0xFF15803D)
+        : AppPalette.blue;
+
+    return AppSurface(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              IconBadge(
+                icon: plan.completo
+                    ? Icons.check_circle_rounded
+                    : Icons.track_changes_rounded,
+                color: color,
+                size: 40,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Meta de hoy',
+                      style: TextStyle(
+                        color: textPrimary,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
+                      ),
+                    ),
+                    Text(
+                      plan.modo == 'FIJO'
+                          ? 'Plan fijo del Líder SST'
+                          : 'Plan semanal del Líder SST',
+                      style: TextStyle(color: textSecondary, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '${plan.realizadoTotal} de ${plan.metaTotal}',
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              value: progreso,
+              minHeight: 8,
+              backgroundColor: isDark
+                  ? Colors.white.withValues(alpha: 0.1)
+                  : const Color(0xFFE2EBF2),
+              valueColor: AlwaysStoppedAnimation<Color>(color),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${plan.realizadoTotal} de ${plan.metaTotal} hechos hoy',
+            style: TextStyle(
+              color: textSecondary,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 10),
+          for (final ejercicio in plan.ejercicios)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 7),
+              child: Row(
+                children: [
+                  Icon(
+                    ejercicio.cumplido
+                        ? Icons.check_circle_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    size: 17,
+                    color: ejercicio.cumplido ? color : textSecondary,
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      ejercicio.nombre,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: textPrimary,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${ejercicio.realizado} de ${ejercicio.cantidad}',
+                    style: TextStyle(
+                      color: ejercicio.cumplido ? color : textSecondary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if ((plan.rutinasAdicionalesHoy) > 0)
+            Text(
+              '${plan.rutinasAdicionalesHoy} rutina(s) adicional(es) hoy · '
+              'no suman a la meta SST',
+              style: TextStyle(color: textSecondary, fontSize: 10.5),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -433,7 +623,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                 tooltip: 'Resumen del día',
                                 onPressed: _mostrarCentroBienestar,
                                 icon: Badge(
-                                  isLabelVisible: _pausasHoy < _metaDiaria,
+                                  isLabelVisible: _realizadoMeta < _metaDiaria,
                                   label: const Text('!'),
                                   backgroundColor: AppPalette.teal,
                                   child: const Icon(
@@ -477,9 +667,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             sliver: SliverList(
                               delegate: SliverChildListDelegate([
                                 AnimatedEntrance(child: _hero(isDark)),
-                                const SizedBox(height: 20),
+                                const SizedBox(height: 16),
                                 AnimatedEntrance(
                                   index: 1,
+                                  child: _planHoyCard(isDark),
+                                ),
+                                const SizedBox(height: 20),
+                                AnimatedEntrance(
+                                  index: 2,
                                   child: StreakMascotCard(
                                     streak: _rachaTotal,
                                     onTap: _abrirPausaGuiada,
@@ -487,12 +682,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                 ),
                                 const SizedBox(height: 20),
                                 AnimatedEntrance(
-                                  index: 2,
+                                  index: 3,
                                   child: _statsGrid(contentWidth),
                                 ),
                                 const SizedBox(height: 30),
                                 AnimatedEntrance(
-                                  index: 3,
+                                  index: 4,
                                   child: const SectionHeader(
                                     title: 'Acciones rápidas',
                                     subtitle:
@@ -502,12 +697,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                 ),
                                 const SizedBox(height: 16),
                                 AnimatedEntrance(
-                                  index: 4,
+                                  index: 5,
                                   child: _accionesRapidas(),
                                 ),
                                 const SizedBox(height: 26),
                                 AnimatedEntrance(
-                                  index: 5,
+                                  index: 6,
                                   child: _filaBienestar(
                                     contentWidth >= 760,
                                     isDark,
@@ -515,12 +710,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                 ),
                                 const SizedBox(height: 26),
                                 AnimatedEntrance(
-                                  index: 6,
+                                  index: 7,
                                   child: _actividadCard(isDark),
                                 ),
                                 const SizedBox(height: 20),
                                 AnimatedEntrance(
-                                  index: 7,
+                                  index: 8,
                                   child: _consejoCard(isDark),
                                 ),
                               ]),
@@ -787,7 +982,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   ),
                   _heroChip(
                     Icons.check_circle_rounded,
-                    '$_pausasHoy/$_metaDiaria hoy',
+                    '$_realizadoMeta/$_metaDiaria hoy',
                   ),
                   _heroChip(Icons.access_time_rounded, _tiempoActivo),
                 ],

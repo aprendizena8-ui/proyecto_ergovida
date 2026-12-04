@@ -11,6 +11,7 @@ import '../../widgets/design_system.dart';
 import '../support/support_page.dart';
 import 'sst_metas_dialog.dart';
 import 'user_stats_page.dart';
+import 'weekly_planner_page.dart';
 
 class LeaderPage extends StatefulWidget {
   const LeaderPage({super.key});
@@ -35,7 +36,7 @@ class _LeaderPageState extends State<LeaderPage>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
@@ -233,11 +234,12 @@ class _LeaderPageState extends State<LeaderPage>
           indicatorColor: brandBlue,
           tabs: const [
             Tab(text: 'Usuarios', icon: Icon(Icons.groups_rounded)),
+            Tab(text: 'Plan semanal', icon: Icon(Icons.calendar_month_rounded)),
             Tab(text: 'Recordatorios', icon: Icon(Icons.notifications_rounded)),
           ],
         ),
       ),
-      floatingActionButton: _tabController.index == 1
+      floatingActionButton: _tabController.index == 2
           ? FloatingActionButton.extended(
               onPressed: () => _abrirEditor(),
               backgroundColor: brandBlue,
@@ -252,6 +254,7 @@ class _LeaderPageState extends State<LeaderPage>
               controller: _tabController,
               children: [
                 _vistaUsuarios(isDark, textPrimary, textSecondary),
+                const WeeklyPlannerPage(embedded: true),
                 _vistaRecordatorios(isDark, textPrimary, textSecondary),
               ],
             ),
@@ -494,8 +497,22 @@ class _LeaderPageState extends State<LeaderPage>
                   ),
                 ),
                 const SizedBox(height: 4),
+                if (usuario.hayPlanHoy)
+                  Text(
+                    'Hoy: ${usuario.realizadoHoy} de ${usuario.metaHoy} '
+                    'ejercicios de la meta',
+                    style: TextStyle(
+                      color: usuario.completo
+                          ? const Color(0xFF15803D)
+                          : (isDark
+                              ? const Color(0xFFCBD5E1)
+                              : brandMuted),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 Text(
-                  '${usuario.ejerciciosRealizados} ejercicios con detección',
+                  '${usuario.ejerciciosRealizados} ejercicios con detección (total)',
                   style: TextStyle(
                     color: isDark ? const Color(0xFFCBD5E1) : brandMuted,
                     fontSize: 11,

@@ -9,6 +9,11 @@ class UsuarioEstadistica {
   final int rutinasAdicionales;
   final DateTime? ultimaActividad;
 
+  /// Meta del día según el plan semanal vigente. Si no hay plan, queda en 0.
+  final int metaHoy;
+  final int realizadoHoy;
+  final bool hayPlanHoy;
+
   const UsuarioEstadistica({
     required this.id,
     required this.nombre,
@@ -19,6 +24,9 @@ class UsuarioEstadistica {
     required this.completo,
     this.rutinasAdicionales = 0,
     this.ultimaActividad,
+    this.metaHoy = 0,
+    this.realizadoHoy = 0,
+    this.hayPlanHoy = false,
   });
 
   factory UsuarioEstadistica.fromJson(Map<String, dynamic> json) {
@@ -32,6 +40,9 @@ class UsuarioEstadistica {
       completo: json['completo'] == true,
       rutinasAdicionales: _asInt(json['rutinasAdicionales']),
       ultimaActividad: _asDate(json['ultimaActividad']),
+      metaHoy: _asInt(json['metaHoy']),
+      realizadoHoy: _asInt(json['realizadoHoy']),
+      hayPlanHoy: json['hayPlanHoy'] == true,
     );
   }
 

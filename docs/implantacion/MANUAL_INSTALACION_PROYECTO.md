@@ -1,12 +1,12 @@
 # Manual de Instalación y Despliegue - ErgoVida
 
 ## 1. Descripción del Proyecto
-Este documento describe el proceso de despliegue del sistema **ErgoVida**, una aplicación de escritorio para pausas activas inteligentes, compuesta por un Frontend en Flutter, un Backend en Spring Boot y una Base de Datos MySQL.
+Este documento describe el proceso de despliegue del sistema **ErgoVida**, una aplicación de escritorio para pausas activas inteligentes, compuesta por un Frontend en Flutter, un Backend en Spring Boot y una Base de Datos PostgreSQL (Supabase).
 
 ## 2. Arquitectura del Sistema
 - **Frontend:** Flutter (Dart) para Windows (ejecutable `.exe`).
 - **Backend:** Spring Boot (Java 17) expuesto en el puerto `8080`.
-- **Base de Datos:** MySQL 8.0 en el puerto `3306`.
+- **Base de Datos:** PostgreSQL en Supabase (no requiere servidor local).
 - **Servicio de Correos:** Gmail SMTP (para verificación de correos).
 
 ## 3. Prerrequisitos de Software
@@ -14,7 +14,7 @@ Antes de iniciar, asegúrese de tener instalado:
 * **Flutter SDK** (v3.0 o superior)
 * **Java JDK 17**
 * **Maven** (incluido en el proyecto con `mvnw`)
-* **MySQL 8.0** (con MySQL Workbench o phpMyAdmin)
+* **PostgreSQL/Supabase** (proyecto en la nube; no se instala MySQL local)
 * **Visual Studio 2022 Community** (Obligatorio). Descárguelo de [https://visualstudio.microsoft.com/es/downloads/](https://visualstudio.microsoft.com/es/downloads/).
   - ** Importante:** Durante la instalación, asegúrese de seleccionar la carga de trabajo **"Desarrollo para el escritorio con C++"** (Desktop development with C++). Sin esto, Flutter no podrá compilar la app para Windows.
 * **Visual Studio Code** (Recomendado) con la extensión de Flutter y Dart.
@@ -30,29 +30,50 @@ cd proyecto_ergovida
 ```
 
 ### Paso 2: Configuración de la Base de Datos
-1. Abra MySQL y cree la base de datos vacía:
+1. Crea un proyecto en <https://supabase.com> y abre el **SQL Editor**.
+2. Ejecuta completos los scripts de `backend/sql/` en este orden:
 
-   ```sql
-   CREATE DATABASE IF NOT EXISTS ergovida_db;
+   ```text
+   00_base_ergovida.sql
+   recordatorios_globales.sql
+   alertas_soporte_push.sql
+   canal_recordatorios_globales.sql
+   tipo_actividad_migracion.sql
+   docs/supabase/plan_semanal.sql
    ```
 
-El backend (Spring Boot) creará automáticamente todas las tablas necesarias gracias a `spring.jpa.hibernate.ddl-auto=update`.
+3. El detalle y la migración de datos desde Aiven están en
+   `backend/sql/README.md` y `docs/supabase/MIGRACION_AIVEN.md`.
+
+Las tablas se crean con los scripts SQL; el backend usa
+`spring.jpa.hibernate.ddl-auto=none` y no las genera automáticamente.
 
 ### Paso 3: Configuración del Backend
 1. Vaya a la carpeta `backend/src/main/resources/`.
 2. Verifique que el archivo `application.properties` tenga los datos correctos de conexión:
 
    ```properties
-   spring.datasource.url=jdbc:mysql://localhost:3306/ergovida_db
-   spring.datasource.username=root
-   spring.datasource.password=
+   spring.datasource.url=${DB_URL}
+   spring.datasource.username=${DB_USER}
+   spring.datasource.password=${DB_PASSWORD}
    ```
 
-3. Verifique la configuración de correo (necesaria para verificación):
+   Define esas variables en el entorno (por ejemplo en `backend/.env`):
+
+   ```ini
+   DB_URL=jdbc:postgresql://HOST:6543/postgres?sslmode=require
+   DB_USER=postgres.PROYECTO
+   DB_PASSWORD=********
+   ```
+
+   No escribas credenciales en el código ni en Flutter.
+
+3. Verifique la configuración de correo (necesaria para verificación).
+   Las credenciales se leen de variables de entorno:
 
    ```properties
-   spring.mail.username=ergovida.sena@gmail.com
-   spring.mail.password=uyjzbijcqvalmbkd
+   spring.mail.username=${MAIL_USERNAME}
+   spring.mail.password=${MAIL_PASSWORD}
    ```
 
 ### Paso 4: Ejecutar el Backend

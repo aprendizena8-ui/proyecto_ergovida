@@ -9,9 +9,12 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 @Service
 public class PausaService {
+    private static final ZoneId ZONA_BOGOTA = ZoneId.of("America/Bogota");
+
     private final PausaRealizadaRepository pausaRepo;
     private final EstadisticaRepository estadisticaRepo;
     private final EjercicioRepository ejercicioRepo;
@@ -57,7 +60,8 @@ public class PausaService {
         PausaRealizada p = new PausaRealizada();
         p.setUsuarioId(req.usuarioId());
         p.setEjercicioId(ejercicioId);
-        p.setFecha(LocalDateTime.now());
+        LocalDateTime ahoraBogota = LocalDateTime.now(ZONA_BOGOTA);
+        p.setFecha(ahoraBogota);
         p.setCompletada(completada);
         p.setTipo(tipo);
         p = pausaRepo.save(p);
@@ -66,11 +70,12 @@ public class PausaService {
         // ejercicio detectado confirmado. Las rutinas cuentan para logros,
         // que se calculan desde /pausas-realizadas en la app.
         if (completada && !esRutina) {
-            Estadistica e = estadisticaRepo.findByUsuarioIdAndFecha(req.usuarioId(), LocalDate.now())
+            LocalDate hoyBogota = ahoraBogota.toLocalDate();
+            Estadistica e = estadisticaRepo.findByUsuarioIdAndFecha(req.usuarioId(), hoyBogota)
                     .orElseGet(() -> {
                         Estadistica n = new Estadistica();
                         n.setUsuarioId(req.usuarioId());
-                        n.setFecha(LocalDate.now());
+                        n.setFecha(hoyBogota);
                         n.setPausasRealizadas(0);
                         n.setMinutosActivos(0);
                         return n;

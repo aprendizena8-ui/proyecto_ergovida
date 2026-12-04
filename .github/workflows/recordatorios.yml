@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Instalar dependencias
-        run: pip install mysql-connector-python==9.1.0 tzdata
+        run: pip install "psycopg[binary]==3.2.3" tzdata
       - name: Enviar recordatorios
         env:
           DB_URL: ${{ secrets.DB_URL }}

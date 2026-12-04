@@ -6,7 +6,7 @@ ayuda y las notificaciones push.
 
 ## 1. Requisitos
 
-- MySQL 8 con la base `ergovida_db`.
+- Proyecto PostgreSQL en Supabase con el esquema de `backend/sql/`.
 - Java 17.
 - Un servidor Linux (VPS) o Windows Server con acceso a internet.
 - Cuenta de Gmail con contrasena de aplicacion para el envio de correos.
@@ -15,31 +15,30 @@ ayuda y las notificaciones push.
 
 ## 2. Base de datos
 
-Ejecuta en MySQL Workbench, sobre `ergovida_db`:
+La base actual es **PostgreSQL en Supabase**. Abre el **SQL Editor** del
+proyecto y ejecuta los scripts completos en este orden (detalle en
+`backend/sql/README.md`):
 
-```sql
-SOURCE C:/ruta/al/repositorio/backend/sql/alertas_soporte_push.sql;
-```
+1. `backend/sql/00_base_ergovida.sql`
+2. `backend/sql/recordatorios_globales.sql`
+3. `backend/sql/alertas_soporte_push.sql`
+4. `backend/sql/canal_recordatorios_globales.sql`
+5. `backend/sql/tipo_actividad_migracion.sql`
+6. `docs/supabase/plan_semanal.sql`
 
-El script es idempotente: crea solo lo que falta y no borra datos. Incluye:
-
-- `correos_administradores`
-- `solicitudes_ayuda`
-- `dispositivos_push`
-- `alertas_error`
-- `recordatorios_envios_historial`
-- `recordatorios_globales`
-- `recordatorios_globales_envios`
-- columnas faltantes `horarios.ultimo_envio` y
-  `usuarios.recordatorios_correo`
+Todos son idempotentes: crean solo lo que falta y no borran datos.
 
 Verifica las tablas:
 
 ```sql
-USE ergovida_db;
-SHOW TABLES;
-SELECT * FROM correos_administradores;
+select table_name
+  from information_schema.tables
+ where table_schema = 'public'
+ order by table_name;
 ```
+
+Si vienes de la base MySQL de Aiven, sigue primero
+`docs/supabase/MIGRACION_AIVEN.md`.
 
 ## 3. Variables de entorno del backend
 
@@ -48,9 +47,9 @@ servidor:
 
 | Variable | Ejemplo | Uso |
 | --- | --- | --- |
-| `DB_URL` | `jdbc:mysql://localhost:3306/ergovida_db` | Conexion MySQL |
-| `DB_USER` | `ergovida` | Usuario MySQL |
-| `DB_PASSWORD` | `********` | Contrasena MySQL |
+| `DB_URL` | `jdbc:postgresql://HOST:6543/postgres?sslmode=require` | Conexion PostgreSQL (pooler de Supabase) |
+| `DB_USER` | `postgres.PROYECTO` | Usuario de la base |
+| `DB_PASSWORD` | `********` | Contrasena de la base |
 | `MAIL_USERNAME` | `cuenta@gmail.com` | Cuenta SMTP |
 | `MAIL_PASSWORD` | `********` | Contrasena de aplicacion |
 | `ALERTAS_ERROR_INTERVALO_MINUTOS` | `15` | Agrupacion de errores |
@@ -63,7 +62,7 @@ servidor:
 
 Configura la zona horaria del servidor en `America/Bogota` (o la zona donde
 estan los usuarios). Los recordatorios comparan la hora del servidor con la
-hora guardada en MySQL, por lo que una zona horaria distinta enviaria los
+hora guardada en PostgreSQL, por lo que una zona horaria distinta enviaria los
 correos y push a destiempo.
 
 Si el servidor usa el archivo `backend/db.properties`, puedes dejar ahi
@@ -95,7 +94,7 @@ Copia el JAR a `/opt/ergovida/backend.jar` y crea
 ```ini
 [Unit]
 Description=ErgoVida Backend
-After=network.target mysql.service
+After=network.target
 
 [Service]
 User=ergovida
@@ -113,8 +112,8 @@ WantedBy=multi-user.target
 Archivo `/etc/ergovida/ergovida.env`:
 
 ```ini
-DB_URL=jdbc:mysql://localhost:3306/ergovida_db
-DB_USER=ergovida
+DB_URL=jdbc:postgresql://HOST:6543/postgres?sslmode=require
+DB_USER=postgres.PROYECTO
 DB_PASSWORD=CAMBIAR
 TZ=America/Bogota
 MAIL_USERNAME=cuenta@gmail.com
@@ -265,7 +264,7 @@ cd backend
 cp .env.example .env
 ```
 
-Edita `.env` con la URL de Aiven, el usuario, la contrasena y la cuenta de
+Edita `.env` con la URL de Supabase, el usuario, la contrasena y la cuenta de
 Gmail. Luego:
 
 ```bash
@@ -284,17 +283,17 @@ credenciales no quedan dentro de la imagen.
 Si no quieres mantener un servidor encendido, el workflow
 `.github/workflows/recordatorios.yml` ejecuta el envio desde GitHub cada 10
 minutos. No requiere la app Flutter ni el backend local: se conecta a la base
-de datos de Aiven, envia los correos y registra el historial para no repetir
-envios.
+de datos de Supabase, envia los correos y registra el historial para no
+repetir envios.
 
 Configura estos secrets en GitHub (Settings > Secrets and variables >
 Actions > New repository secret):
 
 | Secret | Contenido |
 | --- | --- |
-| `DB_URL` | `jdbc:mysql://HOST:PUERTO/ergovida_db?ssl-mode=REQUIRED` |
-| `DB_USER` | Usuario de Aiven |
-| `DB_PASSWORD` | Contrasena de Aiven |
+| `DB_URL` | `jdbc:postgresql://HOST:6543/postgres?sslmode=require` |
+| `DB_USER` | Usuario de Supabase (`postgres.PROYECTO`) |
+| `DB_PASSWORD` | Contrasena de Supabase |
 | `MAIL_USERNAME` | Cuenta de Gmail |
 | `MAIL_PASSWORD` | Contrasena de aplicacion de Gmail |
 

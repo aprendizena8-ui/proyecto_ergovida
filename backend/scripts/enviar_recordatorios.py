@@ -6,7 +6,7 @@ from datetime import date, datetime
 from email.message import EmailMessage
 from zoneinfo import ZoneInfo
 
-import mysql.connector
+import psycopg
 
 VENTANA_MINUTOS = int(os.getenv("VENTANA_MINUTOS", "20"))
 ZONA = ZoneInfo(os.getenv("TZ_RECORDATORIOS", "America/Bogota"))
@@ -49,35 +49,43 @@ class Correo:
 
 
 def parsear_jdbc(url):
+    """Acepta jdbc:postgresql://, postgresql:// y postgres://."""
     limpio = (url or "").strip()
+    if not limpio:
+        raise ValueError("DB_URL no esta definido")
+    limpio = re.sub(r"^jdbc:", "", limpio, flags=re.IGNORECASE)
     coincidencia = re.match(
-        r"^jdbc:mysql://([^:/?]+)(?::(\d+))?/([^?]+)",
+        r"^postgres(?:ql)?://([^:/?]+)(?::(\d+))?/([^?]+)(?:\?(.*))?$",
         limpio,
         re.IGNORECASE,
     )
     if not coincidencia:
-        raise ValueError("DB_URL no tiene el formato jdbc:mysql://host:puerto/base")
+        raise ValueError(
+            "DB_URL no tiene el formato jdbc:postgresql://host:puerto/base"
+        )
     host = coincidencia.group(1)
-    puerto = int(coincidencia.group(2) or 3306)
+    puerto = int(coincidencia.group(2) or 5432)
     base = coincidencia.group(3)
-    ssl = "ssl-mode=DISABLED" not in limpio.upper()
-    return host, puerto, base, ssl
+    query = coincidencia.group(4) or ""
+    sslmode = "require"
+    for parte in query.split("&"):
+        if parte.lower().startswith("sslmode="):
+            sslmode = parte.split("=", 1)[1]
+    return host, puerto, base, sslmode
 
 
 def conectar_db():
-    host, puerto, base, ssl = parsear_jdbc(os.getenv("DB_URL"))
-    config = {
-        "host": host,
-        "port": puerto,
-        "user": os.getenv("DB_USER"),
-        "password": os.getenv("DB_PASSWORD"),
-        "database": base,
-        "connection_timeout": 20,
-        "autocommit": False,
-    }
-    if ssl:
-        config["ssl_disabled"] = False
-    return mysql.connector.connect(**config)
+    host, puerto, base, sslmode = parsear_jdbc(os.getenv("DB_URL"))
+    return psycopg.connect(
+        host=host,
+        port=puerto,
+        user=os.getenv("DB_USER"),
+        password=os.getenv("DB_PASSWORD"),
+        dbname=base,
+        connect_timeout=20,
+        sslmode=sslmode,
+        autocommit=False,
+    )
 
 
 def hora_a_minutos(valor):
@@ -135,7 +143,7 @@ def registrar_historial(
             recordatorio_id,
             horario_id,
             usuario_id,
-            1 if exito else 0,
+            exito,
             error,
             hoy,
             ahora,
@@ -152,7 +160,7 @@ def correo_personal_ya_enviado(cursor, horario_id, usuario_id, hoy):
           AND horario_id = %s
           AND usuario_id = %s
           AND canal = 'EMAIL'
-          AND exito = 1
+          AND exito IS TRUE
           AND fecha = %s
         LIMIT 1
         """,
@@ -178,15 +186,15 @@ def enviar_personales(conexion, correo, hoy, ahora, ahora_minutos):
     cursor = conexion.cursor()
     cursor.execute(
         """
-        SELECT h.id, h.usuario_id, TIME_FORMAT(h.hora, '%H:%i'),
+        SELECT h.id, h.usuario_id, to_char(h.hora, 'HH24:MI'),
                u.nombre, u.correo
         FROM horarios h
         JOIN usuarios u ON u.id = h.usuario_id
         WHERE h.hora IS NOT NULL
           AND (h.ultimo_envio IS NULL OR h.ultimo_envio <> %s)
-          AND (u.activo IS NULL OR u.activo = 1)
-          AND (u.recordatorios IS NULL OR u.recordatorios = 1)
-          AND (u.recordatorios_correo IS NULL OR u.recordatorios_correo = 1)
+          AND (u.activo IS NULL OR u.activo IS TRUE)
+          AND (u.recordatorios IS NULL OR u.recordatorios IS TRUE)
+          AND (u.recordatorios_correo IS NULL OR u.recordatorios_correo IS TRUE)
           AND u.correo IS NOT NULL AND u.correo <> ''
         """,
         (hoy,),
@@ -261,9 +269,9 @@ def enviar_globales(conexion, correo, hoy, ahora, ahora_minutos):
     cursor = conexion.cursor()
     cursor.execute(
         """
-        SELECT id, TIME_FORMAT(hora, '%H:%i'), dias_semana, mensaje
+        SELECT id, to_char(hora, 'HH24:MI'), dias_semana, mensaje
         FROM recordatorios_globales
-        WHERE activo = 1 AND hora IS NOT NULL
+        WHERE activo IS TRUE AND hora IS NOT NULL
         """
     )
     recordatorios = cursor.fetchall()
@@ -275,9 +283,9 @@ def enviar_globales(conexion, correo, hoy, ahora, ahora_minutos):
         """
         SELECT id, nombre, correo
         FROM usuarios
-        WHERE (activo IS NULL OR activo = 1)
-          AND (recordatorios IS NULL OR recordatorios = 1)
-          AND (recordatorios_correo IS NULL OR recordatorios_correo = 1)
+        WHERE (activo IS NULL OR activo IS TRUE)
+          AND (recordatorios IS NULL OR recordatorios IS TRUE)
+          AND (recordatorios_correo IS NULL OR recordatorios_correo IS TRUE)
           AND correo IS NOT NULL AND correo <> ''
         """
     )
@@ -313,9 +321,10 @@ def enviar_globales(conexion, correo, hoy, ahora, ahora_minutos):
                 )
                 cursor.execute(
                     """
-                    INSERT IGNORE INTO recordatorios_globales_envios
+                    INSERT INTO recordatorios_globales_envios
                         (recordatorio_id, usuario_id, fecha)
                     VALUES (%s, %s, %s)
+                    ON CONFLICT DO NOTHING
                     """,
                     (recordatorio_id, usuario_id, hoy),
                 )
@@ -362,7 +371,7 @@ def notificar_fallos(conexion, correo, fallos, detalles, hoy, ahora):
     cursor = conexion.cursor()
     try:
         cursor.execute(
-            "SELECT correo FROM correos_administradores WHERE activo = 1"
+            "SELECT correo FROM correos_administradores WHERE activo IS TRUE"
         )
         destinatarios = [fila[0] for fila in cursor.fetchall() if fila[0]]
     except Exception:

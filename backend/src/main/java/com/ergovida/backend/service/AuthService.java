@@ -112,7 +112,7 @@ public class AuthService {
 
         // Los correos configurados como administrador o lider SST siempre
         // recuperan su rol al iniciar sesion. Para el resto de cuentas se
-        // respeta el rol guardado en MySQL (puede haber sido cambiado desde
+        // respeta el rol guardado en PostgreSQL (puede haber sido cambiado desde
         // el panel administrador).
         String rolEsperado = roleService.rolParaCorreo(correoNormalizado);
         if (user.getRol() == null || user.getRol().isBlank()) {

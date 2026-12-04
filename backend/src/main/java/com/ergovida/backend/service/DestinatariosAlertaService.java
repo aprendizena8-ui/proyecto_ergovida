@@ -16,7 +16,7 @@ import com.ergovida.backend.repository.CorreoAdministradorRepository;
 
 /**
  * Resuelve los destinatarios de las alertas: primero usa los correos
- * configurados por el administrador en MySQL y, si aun no hay ninguno,
+ * configurados por el administrador en PostgreSQL y, si aun no hay ninguno,
  * recurre a los correos de administrador definidos en configuracion.
  */
 @Service
@@ -46,7 +46,7 @@ public class DestinatariosAlertaService {
             }
         } catch (Exception error) {
             logger.warn(
-                    "No se pudieron leer los correos de administradores desde MySQL: {}",
+                    "No se pudieron leer los correos de administradores desde PostgreSQL: {}",
                     error.getMessage());
         }
 

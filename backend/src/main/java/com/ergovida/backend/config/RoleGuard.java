@@ -16,7 +16,7 @@ import jakarta.servlet.http.HttpServletRequest;
  * Valida en el servidor la identidad y el rol enviados por la app.
  *
  * La app adjunta `X-Usuario-Id` y `X-Usuario-Correo` en cada llamada a la API.
- * El rol siempre se consulta en MySQL, nunca se confia en un rol enviado por
+ * El rol siempre se consulta en PostgreSQL, nunca se confia en un rol enviado por
  * el cliente.
  */
 @Component

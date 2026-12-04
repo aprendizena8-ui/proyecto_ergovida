@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/activity_types.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/models/plan_semanal_model.dart';
 import '../../data/models/usuario_estadistica_model.dart';
 import '../../data/services/estadisticas_service.dart';
 import '../../data/services/pausa_service.dart';
+import '../../data/services/plan_semanal_service.dart';
 import '../../data/services/sst_metas_service.dart';
 import '../../main.dart';
 import '../../widgets/design_system.dart';
@@ -23,9 +25,11 @@ class UserStatsPage extends StatefulWidget {
 class _UserStatsPageState extends State<UserStatsPage> {
   final EstadisticasService _estadisticasService = EstadisticasService();
   final PausaService _pausaService = PausaService();
+  final PlanSemanalService _planSemanalService = PlanSemanalService();
 
   List<dynamic> _estadisticas = const [];
   List<dynamic> _pausas = const [];
+  PlanDia _planHoy = PlanDia.vacio();
   SstMetasConfig _metas = const SstMetasConfig();
   bool _cargando = true;
   String? _error;
@@ -50,6 +54,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
         _estadisticasService.obtenerPorUsuario(widget.usuario.id),
         _pausaService.obtenerPorUsuario(widget.usuario.id),
         SstMetasService.instance.cargar(),
+        _planSemanalService.obtenerPlanDia(usuarioId: widget.usuario.id),
       ]);
       if (!mounted) return;
       final indiceHoy = (DateTime.now().weekday - 1).clamp(0, 4);
@@ -57,6 +62,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
         _estadisticas = resultados[0] as List<dynamic>;
         _pausas = resultados[1] as List<dynamic>;
         _metas = resultados[2] as SstMetasConfig;
+        _planHoy = resultados[3] as PlanDia;
         _diaSeleccionado = indiceHoy;
         _cargando = false;
       });
@@ -203,6 +209,8 @@ class _UserStatsPageState extends State<UserStatsPage> {
                 children: [
                   _encabezado(nombre, textPrimary, textSecondary),
                   const SizedBox(height: 16),
+                  _planDelDia(textPrimary, textSecondary),
+                  const SizedBox(height: 16),
                   if (_error != null) ...[
                     Text(
                       _error!,
@@ -218,6 +226,108 @@ class _UserStatsPageState extends State<UserStatsPage> {
                 ],
               ),
             ),
+    );
+  }
+
+  Widget _planDelDia(Color textPrimary, Color textSecondary) {
+    if (!_planHoy.hayPlan) {
+      return AppSurface(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            const Icon(Icons.event_busy_rounded, color: brandBlue),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Este usuario no tiene una meta asignada para hoy. '
+                'Se mantiene el comportamiento anterior de estadísticas.',
+                style: TextStyle(color: textSecondary, fontSize: 11.5),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final color = _planHoy.completo ? AppPalette.success : brandBlue;
+    final progreso = _planHoy.metaTotal <= 0
+        ? 0.0
+        : (_planHoy.realizadoTotal / _planHoy.metaTotal).clamp(0.0, 1.0);
+
+    return AppSurface(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.track_changes_rounded, color: color, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Meta de hoy',
+                  style: TextStyle(
+                    color: textPrimary,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+              Text(
+                '${_planHoy.realizadoTotal} de ${_planHoy.metaTotal}',
+                style: TextStyle(
+                  color: color,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              value: progreso,
+              minHeight: 7,
+              backgroundColor: const Color(0xFFE2EBF2),
+              valueColor: AlwaysStoppedAnimation<Color>(color),
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final ejercicio in _planHoy.ejercicios)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                children: [
+                  Icon(
+                    ejercicio.cumplido
+                        ? Icons.check_circle_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    size: 15,
+                    color: ejercicio.cumplido ? color : textSecondary,
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      ejercicio.nombre,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: textPrimary, fontSize: 11.5),
+                    ),
+                  ),
+                  Text(
+                    '${ejercicio.realizado} de ${ejercicio.cantidad}',
+                    style: TextStyle(
+                      color: ejercicio.cumplido ? color : textSecondary,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 

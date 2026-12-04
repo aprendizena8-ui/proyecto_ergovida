@@ -1,52 +1,59 @@
--- Migración: tipificar los registros de actividad.
+-- ============================================================================
+-- ErgoVida · Tipificar los registros de actividad
+-- PostgreSQL / Supabase
 --
--- Cómo ejecutarlo en MySQL Workbench:
---   1. Conectarse a localhost:3306 y abrir el esquema ergovida_db.
---   2. Archivo > Abrir script SQL > este archivo.
---   3. Ejecutar con el rayo (Ctrl+Shift+Enter).
---   4. La última consulta debe mostrar solo `ejercicio_detectado`.
+-- Ejecutar completo en el SQL Editor de Supabase después de:
+--   00_base_ergovida.sql
+--   recordatorios_globales.sql
+--   alertas_soporte_push.sql
+--   canal_recordatorios_globales.sql
 --
--- Es seguro ejecutarlo más de una vez: la columna se crea solo si no existe
--- (por ejemplo, si Hibernate ya la añadió con ddl-auto=update).
---
--- Antes del script `pausas_realizadas` no indicaba si el registro venía de un
--- ejercicio con detección o de una rutina adicional. Las rutinas antiguas no
--- se guardaban en esta tabla (solo localmente), por lo que todas las filas
--- existentes corresponden a ejercicios del catálogo y se clasifican como
--- `ejercicio_detectado` para conservar todo el progreso del Líder SST y de
--- los logros. No borra ni modifica ningún otro dato.
+-- Es seguro ejecutarlo más de una vez: la columna se crea solo si no existe.
+-- Los registros anteriores a la columna `tipo` se clasifican como
+-- `ejercicio_detectado` para conservar el progreso del Líder SST y los logros.
+-- No borra ni modifica ningún otro dato.
+-- Equivalente PostgreSQL de backend/sql/mysql/tipo_actividad_migracion.sql.
+-- ============================================================================
 
-USE ergovida_db;
+alter table public.pausas_realizadas
+    add column if not exists tipo varchar(32);
 
-SET @existe_tipo := (
-    SELECT COUNT(*)
-      FROM information_schema.COLUMNS
-     WHERE TABLE_SCHEMA = DATABASE()
-       AND TABLE_NAME = 'pausas_realizadas'
-       AND COLUMN_NAME = 'tipo'
-);
+update public.pausas_realizadas
+   set tipo = 'ejercicio_detectado'
+ where tipo is null or btrim(tipo) = '';
 
-SET @sql_tipo := IF(
-    @existe_tipo = 0,
-    'ALTER TABLE pausas_realizadas ADD COLUMN tipo VARCHAR(32) NULL',
-    'SELECT 1'
-);
+alter table public.pausas_realizadas
+    alter column tipo set default 'ejercicio_detectado';
 
-PREPARE stmt_tipo FROM @sql_tipo;
-EXECUTE stmt_tipo;
-DEALLOCATE PREPARE stmt_tipo;
+alter table public.pausas_realizadas
+    alter column tipo set not null;
 
-UPDATE pausas_realizadas
-   SET tipo = 'ejercicio_detectado'
- WHERE tipo IS NULL OR tipo = '';
+-- Restricción de valores. Se crea como NOT VALID para no bloquear la
+-- migración si Aiven trae algún valor inesperado; luego se valida.
+do $$
+begin
+    if not exists (
+        select 1
+          from pg_constraint
+         where conname = 'pausas_realizadas_tipo_ck'
+           and connamespace = 'public'::regnamespace
+    ) then
+        alter table public.pausas_realizadas
+            add constraint pausas_realizadas_tipo_ck
+            check (tipo in ('ejercicio_detectado', 'rutina_adicional')) not valid;
+    end if;
+end $$;
 
--- Verificación: `sin_tipo` debe ser 0 y la única fila debe ser
--- `ejercicio_detectado` (después aparecerá `rutina_adicional`).
-SELECT
-    SUM(tipo IS NULL OR tipo = '') AS sin_tipo,
-    COUNT(*) AS registros_totales
-  FROM pausas_realizadas;
+alter table public.pausas_realizadas
+    validate constraint pausas_realizadas_tipo_ck;
 
-SELECT tipo, COUNT(*) AS registros
-  FROM pausas_realizadas
- GROUP BY tipo;
+-- Verificación: `sin_tipo` debe ser 0.
+select
+    count(*) filter (where tipo is null or btrim(tipo) = '') as sin_tipo,
+    count(*) as registros_totales
+  from public.pausas_realizadas;
+
+select tipo, count(*) as registros
+  from public.pausas_realizadas
+ group by tipo
+ order by tipo;

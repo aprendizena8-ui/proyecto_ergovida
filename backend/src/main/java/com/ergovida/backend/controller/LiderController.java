@@ -8,6 +8,7 @@ import java.util.List;
 import org.springframework.web.bind.annotation.*;
 
 import com.ergovida.backend.config.RoleGuard;
+import com.ergovida.backend.dto.PlanDiaDTO;
 import com.ergovida.backend.dto.UsuarioEstadisticaDTO;
 import com.ergovida.backend.model.Estadistica;
 import com.ergovida.backend.model.PausaRealizada;
@@ -16,6 +17,8 @@ import com.ergovida.backend.repository.EstadisticaRepository;
 import com.ergovida.backend.repository.PausaRealizadaRepository;
 import com.ergovida.backend.repository.UserRepository;
 import com.ergovida.backend.service.ConteoActividadService;
+import com.ergovida.backend.service.PlanSemanalResolver;
+import com.ergovida.backend.service.PlanSemanalService;
 import com.ergovida.backend.service.RoleService;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -29,6 +32,7 @@ public class LiderController {
     private final PausaRealizadaRepository pausaRepository;
     private final EstadisticaRepository estadisticaRepository;
     private final ConteoActividadService conteoActividad;
+    private final PlanSemanalService planSemanalService;
     private final RoleGuard roleGuard;
 
     public LiderController(
@@ -36,11 +40,13 @@ public class LiderController {
             PausaRealizadaRepository pausaRepository,
             EstadisticaRepository estadisticaRepository,
             ConteoActividadService conteoActividad,
+            PlanSemanalService planSemanalService,
             RoleGuard roleGuard) {
         this.userRepository = userRepository;
         this.pausaRepository = pausaRepository;
         this.estadisticaRepository = estadisticaRepository;
         this.conteoActividad = conteoActividad;
+        this.planSemanalService = planSemanalService;
         this.roleGuard = roleGuard;
     }
 
@@ -71,6 +77,15 @@ public class LiderController {
                 }
             }
 
+            // El estado Completo/No completo se calcula contra la meta del día
+            // asignada. Si no hay plan, se conserva la regla anterior.
+            PlanDiaDTO planHoy = planSemanalService.progresoDia(
+                    usuario.getId(),
+                    PlanSemanalResolver.hoyBogota());
+            boolean completo = planHoy.hayPlan()
+                    ? planHoy.completo()
+                    : ejerciciosDetectados > 0;
+
             resultado.add(new UsuarioEstadisticaDTO(
                     usuario.getId(),
                     usuario.getNombre(),
@@ -78,9 +93,12 @@ public class LiderController {
                     usuario.getRol(),
                     usuario.getActivo(),
                     ejerciciosDetectados,
-                    ejerciciosDetectados > 0,
+                    completo,
                     rutinasAdicionales,
-                    ultimaActividad));
+                    ultimaActividad,
+                    (long) planHoy.metaTotal(),
+                    (long) planHoy.realizadoTotal(),
+                    planHoy.hayPlan()));
         }
 
         resultado.sort(Comparator.comparing(

@@ -174,7 +174,7 @@ public class AlertaErrorService {
 
         } catch (Exception error) {
             logger.warn(
-                    "No se pudo agrupar la alerta en MySQL ({}). "
+                    "No se pudo agrupar la alerta en PostgreSQL ({}). "
                             + "Se usara agrupacion en memoria.",
                     error.getMessage());
 

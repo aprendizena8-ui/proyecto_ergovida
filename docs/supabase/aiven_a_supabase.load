@@ -1,0 +1,49 @@
+-- ============================================================================
+-- Plantilla de pgloader: Aiven MySQL -> Supabase PostgreSQL
+--
+-- 1. Reemplaza los valores en MAYÚSCULAS.
+-- 2. No guardes este archivo con contraseñas reales en el repositorio.
+-- 3. Ejecuta primero los scripts 00 a 05 de backend/sql/ y, si usas
+--    "disable triggers", asegúrate de conectarte como dueño de las tablas
+--    (el usuario postgres de Supabase).
+--
+-- Este archivo carga SOLO datos: las tablas ya deben existir en Supabase.
+-- No incluye las tablas del plan semanal; se crean después con
+-- docs/supabase/plan_semanal.sql.
+-- ============================================================================
+
+LOAD DATABASE
+     FROM mysql://AIVEN_USER:AIVEN_PASSWORD@AIVEN_HOST:AIVEN_PORT/AIVEN_DB?sslmode=require
+     INTO postgresql://SUPABASE_USER:SUPABASE_PASSWORD@SUPABASE_HOST:5432/postgres?sslmode=require
+
+WITH data only,
+     disable triggers,
+     workers = 4,
+     concurrency = 1
+
+CAST type datetime to timestamp using zero-dates-to-null,
+     type timestamp to timestamp using zero-dates-to-null,
+     type date to date using zero-dates-to-null
+
+INCLUDING ONLY TABLE NAMES MATCHING
+     'usuarios',
+     'ejercicios',
+     'rutinas',
+     'detalle_rutina',
+     'horarios',
+     'pausas_realizadas',
+     'estadisticas',
+     'codigos_verificacion',
+     'system_logs',
+     'recordatorios_globales',
+     'recordatorios_globales_envios',
+     'correos_administradores',
+     'solicitudes_ayuda',
+     'dispositivos_push',
+     'alertas_error',
+     'recordatorios_envios_historial'
+
+SET PostgreSQL PARAMETERS
+     maintenance_work_mem to '128MB',
+     work_mem to '12MB'
+;

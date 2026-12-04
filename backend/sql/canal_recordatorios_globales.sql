@@ -1,26 +1,49 @@
--- Ejecutar en MySQL Workbench sobre ergovida_db.
--- Agrega el canal de entrega de los recordatorios globales creados por el Líder SST.
+-- ============================================================================
+-- ErgoVida · Canal de entrega de los recordatorios globales
+-- PostgreSQL / Supabase
+--
+-- Ejecutar completo en el SQL Editor de Supabase después de:
+--   00_base_ergovida.sql
+--   recordatorios_globales.sql
+--   alertas_soporte_push.sql
+--
+-- Agrega la columna `canal` sin tocar los recordatorios existentes.
 -- Valores permitidos: AMBOS (por defecto), PUSH, CORREO.
--- El backend con ddl-auto=update también crea la columna, este script la deja
--- explícita, con valor por defecto y sin tocar los recordatorios existentes.
+-- Equivalente PostgreSQL de backend/sql/mysql/canal_recordatorios_globales.sql.
+-- ============================================================================
 
-SET @existe_canal = (
-    SELECT COUNT(*)
-    FROM information_schema.COLUMNS
-    WHERE TABLE_SCHEMA = DATABASE()
-      AND TABLE_NAME = 'recordatorios_globales'
-      AND COLUMN_NAME = 'canal'
-);
+alter table public.recordatorios_globales
+    add column if not exists canal varchar(10);
 
-SET @sql_canal = IF(
-    @existe_canal = 0,
-    'ALTER TABLE recordatorios_globales ADD COLUMN canal VARCHAR(10) NOT NULL DEFAULT ''AMBOS''',
-    'SELECT 1'
-);
-PREPARE stmt_canal FROM @sql_canal;
-EXECUTE stmt_canal;
-DEALLOCATE PREPARE stmt_canal;
+-- Los registros anteriores al canal se consideran AMBOS.
+update public.recordatorios_globales
+   set canal = 'AMBOS'
+ where canal is null or btrim(canal) = '';
 
-UPDATE recordatorios_globales
-SET canal = 'AMBOS'
-WHERE canal IS NULL OR TRIM(canal) = '';
+alter table public.recordatorios_globales
+    alter column canal set default 'AMBOS';
+
+alter table public.recordatorios_globales
+    alter column canal set not null;
+
+-- Restricción de valores. Se crea como NOT VALID para no bloquear la
+-- migración si Aiven trae algún valor inesperado; luego se valida.
+do $$
+begin
+    if not exists (
+        select 1
+          from pg_constraint
+         where conname = 'recordatorios_globales_canal_ck'
+           and connamespace = 'public'::regnamespace
+    ) then
+        alter table public.recordatorios_globales
+            add constraint recordatorios_globales_canal_ck
+            check (canal in ('AMBOS', 'PUSH', 'CORREO')) not valid;
+    end if;
+end $$;
+
+alter table public.recordatorios_globales
+    validate constraint recordatorios_globales_canal_ck;
+
+-- Verificación:
+--   select canal, count(*) from public.recordatorios_globales group by canal;
