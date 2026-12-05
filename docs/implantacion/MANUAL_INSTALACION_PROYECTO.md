@@ -31,16 +31,18 @@ cd proyecto_ergovida
 
 ### Paso 2: Configuración de la Base de Datos
 1. Crea un proyecto en <https://supabase.com> y abre el **SQL Editor**.
-2. Ejecuta completos los scripts de `backend/sql/` en este orden:
+2. Ejecuta completos los scripts del esquema oficial `ergovida_db` en este
+   orden:
 
    ```text
-   00_base_ergovida.sql
-   recordatorios_globales.sql
-   alertas_soporte_push.sql
-   canal_recordatorios_globales.sql
-   tipo_actividad_migracion.sql
-   docs/supabase/plan_semanal.sql
+   docs/supabase/ergovida_db_completar.sql
+   docs/supabase/plan_semanal_ergovida_db.sql
+   docs/supabase/ergovida_db_auditoria.sql
    ```
+
+   Los scripts de `backend/sql/` crean el mismo modelo en `public` y quedan
+   solo como respaldo/referencia. No los ejecutes si `ergovida_db` ya tiene los
+   datos reales.
 
 3. El detalle y la migración de datos desde Aiven están en
    `backend/sql/README.md` y `docs/supabase/MIGRACION_AIVEN.md`.
@@ -64,6 +66,7 @@ Las tablas se crean con los scripts SQL; el backend usa
    DB_URL=jdbc:postgresql://HOST:6543/postgres?sslmode=require
    DB_USER=postgres.PROYECTO
    DB_PASSWORD=********
+   DB_SCHEMA=ergovida_db
    ```
 
    No escribas credenciales en el código ni en Flutter.

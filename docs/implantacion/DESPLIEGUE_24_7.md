@@ -50,6 +50,7 @@ servidor:
 | `DB_URL` | `jdbc:postgresql://HOST:6543/postgres?sslmode=require` | Conexion PostgreSQL (pooler de Supabase) |
 | `DB_USER` | `postgres.PROYECTO` | Usuario de la base |
 | `DB_PASSWORD` | `********` | Contrasena de la base |
+| `DB_SCHEMA` | `ergovida_db` | Esquema oficial (datos reales). `public` queda como respaldo |
 | `MAIL_USERNAME` | `cuenta@gmail.com` | Cuenta SMTP |
 | `MAIL_PASSWORD` | `********` | Contrasena de aplicacion |
 | `ALERTAS_ERROR_INTERVALO_MINUTOS` | `15` | Agrupacion de errores |
@@ -115,6 +116,7 @@ Archivo `/etc/ergovida/ergovida.env`:
 DB_URL=jdbc:postgresql://HOST:6543/postgres?sslmode=require
 DB_USER=postgres.PROYECTO
 DB_PASSWORD=CAMBIAR
+DB_SCHEMA=ergovida_db
 TZ=America/Bogota
 MAIL_USERNAME=cuenta@gmail.com
 MAIL_PASSWORD=CAMBIAR
@@ -294,6 +296,7 @@ Actions > New repository secret):
 | `DB_URL` | `jdbc:postgresql://HOST:6543/postgres?sslmode=require` |
 | `DB_USER` | Usuario de Supabase (`postgres.PROYECTO`) |
 | `DB_PASSWORD` | Contrasena de Supabase |
+| `DB_SCHEMA` | `ergovida_db` (opcional; el workflow usa este valor por defecto) |
 | `MAIL_USERNAME` | Cuenta de Gmail |
 | `MAIL_PASSWORD` | Contrasena de aplicacion de Gmail |
 

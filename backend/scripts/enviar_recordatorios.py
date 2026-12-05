@@ -8,6 +8,12 @@ from zoneinfo import ZoneInfo
 
 import psycopg
 
+# Esquema PostgreSQL objetivo. El backend y este script deben apuntar al mismo
+# esquema (ergovida_db = datos reales; public queda como respaldo).
+DB_SCHEMA = (os.getenv("DB_SCHEMA") or "").strip() or "ergovida_db"
+if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", DB_SCHEMA):
+    raise ValueError("DB_SCHEMA no es un identificador SQL valido")
+
 VENTANA_MINUTOS = int(os.getenv("VENTANA_MINUTOS", "20"))
 ZONA = ZoneInfo(os.getenv("TZ_RECORDATORIOS", "America/Bogota"))
 SMTP_HOST = os.getenv("MAIL_HOST", "smtp.gmail.com")
@@ -76,6 +82,9 @@ def parsear_jdbc(url):
 
 def conectar_db():
     host, puerto, base, sslmode = parsear_jdbc(os.getenv("DB_URL"))
+    # search_path fija el esquema por defecto de la sesión. No incluimos public
+    # para evitar leer/escribir el esquema de respaldo por accidente.
+    options = f"-c search_path={DB_SCHEMA}"
     return psycopg.connect(
         host=host,
         port=puerto,
@@ -84,6 +93,7 @@ def conectar_db():
         dbname=base,
         connect_timeout=20,
         sslmode=sslmode,
+        options=options,
         autocommit=False,
     )
 
@@ -132,8 +142,8 @@ def registrar_historial(
     ahora,
 ):
     cursor.execute(
-        """
-        INSERT INTO recordatorios_envios_historial
+        f"""
+        INSERT INTO {DB_SCHEMA}.recordatorios_envios_historial
             (tipo_recordatorio, recordatorio_id, horario_id, usuario_id,
              canal, exito, error, fecha, fecha_hora)
         VALUES (%s, %s, %s, %s, 'EMAIL', %s, %s, %s, %s)
@@ -153,9 +163,9 @@ def registrar_historial(
 
 def correo_personal_ya_enviado(cursor, horario_id, usuario_id, hoy):
     cursor.execute(
-        """
+        f"""
         SELECT 1
-        FROM recordatorios_envios_historial
+        FROM {DB_SCHEMA}.recordatorios_envios_historial
         WHERE tipo_recordatorio = 'PERSONAL'
           AND horario_id = %s
           AND usuario_id = %s
@@ -171,9 +181,9 @@ def correo_personal_ya_enviado(cursor, horario_id, usuario_id, hoy):
 
 def global_ya_enviado(cursor, recordatorio_id, usuario_id, hoy):
     cursor.execute(
-        """
+        f"""
         SELECT 1
-        FROM recordatorios_globales_envios
+        FROM {DB_SCHEMA}.recordatorios_globales_envios
         WHERE recordatorio_id = %s AND usuario_id = %s AND fecha = %s
         LIMIT 1
         """,
@@ -185,11 +195,11 @@ def global_ya_enviado(cursor, recordatorio_id, usuario_id, hoy):
 def enviar_personales(conexion, correo, hoy, ahora, ahora_minutos):
     cursor = conexion.cursor()
     cursor.execute(
-        """
+        f"""
         SELECT h.id, h.usuario_id, to_char(h.hora, 'HH24:MI'),
                u.nombre, u.correo
-        FROM horarios h
-        JOIN usuarios u ON u.id = h.usuario_id
+        FROM {DB_SCHEMA}.horarios h
+        JOIN {DB_SCHEMA}.usuarios u ON u.id = h.usuario_id
         WHERE h.hora IS NOT NULL
           AND (h.ultimo_envio IS NULL OR h.ultimo_envio <> %s)
           AND (u.activo IS NULL OR u.activo IS TRUE)
@@ -210,7 +220,7 @@ def enviar_personales(conexion, correo, hoy, ahora, ahora_minutos):
 
         if correo_personal_ya_enviado(cursor, horario_id, usuario_id, hoy):
             cursor.execute(
-                "UPDATE horarios SET ultimo_envio = %s WHERE id = %s",
+                f"UPDATE {DB_SCHEMA}.horarios SET ultimo_envio = %s WHERE id = %s",
                 (hoy, horario_id),
             )
             conexion.commit()
@@ -236,7 +246,7 @@ def enviar_personales(conexion, correo, hoy, ahora, ahora_minutos):
                 cursor, "PERSONAL", None, horario_id, usuario_id, True, None, hoy, ahora
             )
             cursor.execute(
-                "UPDATE horarios SET ultimo_envio = %s WHERE id = %s",
+                f"UPDATE {DB_SCHEMA}.horarios SET ultimo_envio = %s WHERE id = %s",
                 (hoy, horario_id),
             )
             conexion.commit()
@@ -268,9 +278,9 @@ def enviar_personales(conexion, correo, hoy, ahora, ahora_minutos):
 def enviar_globales(conexion, correo, hoy, ahora, ahora_minutos):
     cursor = conexion.cursor()
     cursor.execute(
-        """
+        f"""
         SELECT id, to_char(hora, 'HH24:MI'), dias_semana, mensaje
-        FROM recordatorios_globales
+        FROM {DB_SCHEMA}.recordatorios_globales
         WHERE activo IS TRUE AND hora IS NOT NULL
         """
     )
@@ -280,9 +290,9 @@ def enviar_globales(conexion, correo, hoy, ahora, ahora_minutos):
         return 0, 0, []
 
     cursor.execute(
-        """
+        f"""
         SELECT id, nombre, correo
-        FROM usuarios
+        FROM {DB_SCHEMA}.usuarios
         WHERE (activo IS NULL OR activo IS TRUE)
           AND (recordatorios IS NULL OR recordatorios IS TRUE)
           AND (recordatorios_correo IS NULL OR recordatorios_correo IS TRUE)
@@ -320,8 +330,8 @@ def enviar_globales(conexion, correo, hoy, ahora, ahora_minutos):
                     cuerpo,
                 )
                 cursor.execute(
-                    """
-                    INSERT INTO recordatorios_globales_envios
+                    f"""
+                    INSERT INTO {DB_SCHEMA}.recordatorios_globales_envios
                         (recordatorio_id, usuario_id, fecha)
                     VALUES (%s, %s, %s)
                     ON CONFLICT DO NOTHING
@@ -371,7 +381,7 @@ def notificar_fallos(conexion, correo, fallos, detalles, hoy, ahora):
     cursor = conexion.cursor()
     try:
         cursor.execute(
-            "SELECT correo FROM correos_administradores WHERE activo IS TRUE"
+            f"SELECT correo FROM {DB_SCHEMA}.correos_administradores WHERE activo IS TRUE"
         )
         destinatarios = [fila[0] for fila in cursor.fetchall() if fila[0]]
     except Exception:

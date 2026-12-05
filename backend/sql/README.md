@@ -4,7 +4,20 @@ Los scripts de esta carpeta están en **PostgreSQL** y se ejecutan en el
 **SQL Editor de Supabase**. Los originales de MySQL quedaron archivados en
 `backend/sql/mysql/` solo como referencia para la migración de Aiven.
 
-## Orden de ejecución en Supabase
+> **Esquema oficial: `ergovida_db`.** El backend, el script de recordatorios y
+> el workflow de GitHub trabajan contra `ergovida_db`. Para crear o completar el
+> esquema oficial usa, en este orden:
+>
+> 1. `docs/supabase/ergovida_db_completar.sql`
+> 2. `docs/supabase/plan_semanal_ergovida_db.sql`
+> 3. `docs/supabase/ergovida_db_auditoria.sql` (solo lectura)
+>
+> Los scripts de las secciones siguientes crean el mismo modelo en `public` y
+> quedan **solo como respaldo/referencia histórica**. No los ejecutes contra
+> `ergovida_db`. `backend/sql/ergovida_db_complementos.sql` es una primera
+> versión de ese complemento: usa `docs/supabase/ergovida_db_completar.sql`.
+
+## Respaldo en `public`
 
 | # | Script | Qué crea |
 | --- | --- | --- |
