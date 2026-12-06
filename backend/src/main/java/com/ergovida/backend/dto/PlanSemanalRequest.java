@@ -6,8 +6,8 @@ import java.util.List;
 /**
  * Petición de guardado del plan semanal.
  *
- * En modo SEMANAL {@code semanaInicio} debe ser el lunes de la semana. En modo
- * FIJO se ignora y se guarda como null.
+ * Cada ejercicio debe indicar la hora de la franja (HH:mm) de un recordatorio
+ * global activo del día. duracionMinutos es configurable (por defecto 60).
  */
 public record PlanSemanalRequest(
         String modo,
@@ -21,6 +21,9 @@ public record PlanSemanalRequest(
 
     public record EjercicioRequest(
             Long ejercicioId,
-            Integer cantidad) {
+            Integer cantidad,
+            String hora,
+            Integer duracionMinutos,
+            Long recordatorioGlobalId) {
     }
 }

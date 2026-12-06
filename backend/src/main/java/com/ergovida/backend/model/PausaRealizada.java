@@ -25,6 +25,17 @@ public class PausaRealizada {
     @Column(name = "tipo", length = 32)
     private String tipo = TiposActividad.EJERCICIO_DETECTADO;
 
+    /**
+     * Si este registro contó para el seguimiento SST. Solo true cuando fue un
+     * ejercicio detectado, completado y dentro de la franja asignada por el plan.
+     */
+    @Column(name = "cuenta_sst", nullable = false)
+    private Boolean cuentaSst = false;
+
+    /** Asignación del plan (plan_ejercicios) a la que se imputó; null en práctica libre. */
+    @Column(name = "plan_ejercicio_id")
+    private Long planEjercicioId;
+
     public PausaRealizada() {}
 
     public Long getId() { return id; }
@@ -43,5 +54,11 @@ public class PausaRealizada {
     public void setCompletada(Boolean completada) { this.completada = completada; }
 
     public String getTipo() { return tipo; }
-    public void setTipo(String tipo) { this.tipo = TiposActividad.normalizar(tipo); }
+    public void setTipo(String tipo) { this.tipo = tipo; }
+
+    public Boolean getCuentaSst() { return cuentaSst; }
+    public void setCuentaSst(Boolean cuentaSst) { this.cuentaSst = cuentaSst; }
+
+    public Long getPlanEjercicioId() { return planEjercicioId; }
+    public void setPlanEjercicioId(Long planEjercicioId) { this.planEjercicioId = planEjercicioId; }
 }

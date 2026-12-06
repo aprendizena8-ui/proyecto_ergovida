@@ -7,83 +7,98 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 
 @Service
 public class PausaService {
     private static final ZoneId ZONA_BOGOTA = ZoneId.of("America/Bogota");
 
     private final PausaRealizadaRepository pausaRepo;
-    private final EstadisticaRepository estadisticaRepo;
-    private final EjercicioRepository ejercicioRepo;
     private final UserRepository userRepo;
+    private final EjercicioRepository ejercicioRepo;
+    private final EstadisticaRepository estadisticaRepo;
+    private final PlanSemanalService planSemanalService;
 
-    public PausaService(PausaRealizadaRepository pausaRepo, EstadisticaRepository estadisticaRepo,
-                        EjercicioRepository ejercicioRepo, UserRepository userRepo) {
+    public PausaService(
+            PausaRealizadaRepository pausaRepo,
+            UserRepository userRepo,
+            EjercicioRepository ejercicioRepo,
+            EstadisticaRepository estadisticaRepo,
+            PlanSemanalService planSemanalService) {
         this.pausaRepo = pausaRepo;
-        this.estadisticaRepo = estadisticaRepo;
-        this.ejercicioRepo = ejercicioRepo;
         this.userRepo = userRepo;
+        this.ejercicioRepo = ejercicioRepo;
+        this.estadisticaRepo = estadisticaRepo;
+        this.planSemanalService = planSemanalService;
     }
 
     @Transactional
-    public PausaRealizada registrar(PausaRequest req) {
-        if (req.usuarioId() == null)
+    public PausaRealizada registrar(PausaRequest request) {
+        if (request == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Solicitud invÃƒÂ¡lida");
+        }
+        if (request.usuarioId() == null || request.usuarioId() <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "usuarioId es obligatorio");
-        if (!userRepo.existsById(req.usuarioId()))
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no existe");
+        }
+        if (request.ejercicioId() == null || request.ejercicioId() <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ejercicioId es obligatorio");
+        }
+        if (!userRepo.existsById(request.usuarioId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado");
+        }
+        Ejercicio ejercicio = ejercicioRepo.findById(request.ejercicioId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ejercicio no encontrado"));
 
-        String tipo = TiposActividad.normalizar(req.tipo());
-        boolean esRutina = TiposActividad.esRutina(tipo);
-        Long ejercicioId = req.ejercicioId();
+        String tipo = TiposActividad.normalizar(request.tipo());
+        boolean completada = Boolean.TRUE.equals(request.completada());
+        // La hora siempre la define el servidor en BogotÃƒÂ¡ (nunca el cliente).
+        LocalDateTime ahoraBogota = ZonedDateTime.now(ZONA_BOGOTA).toLocalDateTime();
 
-        // Las rutinas no tienen un ejercicio del catálogo asociado. Los
-        // clientes antiguos envían 0; lo normalizamos a null para no inventar
-        // una referencia huérfana.
-        if (ejercicioId != null && ejercicioId <= 0) {
-            ejercicioId = null;
+        boolean cuentaSst = false;
+        Long planEjercicioId = null;
+        if (completada && TiposActividad.esDetectado(tipo)) {
+            PlanSemanalService.ResultadoSst resultado = planSemanalService
+                    .evaluarRegistroSst(request.usuarioId(), request.ejercicioId(), ahoraBogota);
+            cuentaSst = resultado.cuentaSst();
+            planEjercicioId = resultado.planEjercicioId();
         }
 
-        Ejercicio ej = null;
-        if (!esRutina) {
-            if (ejercicioId == null)
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "ejercicioId es obligatorio para un ejercicio detectado");
-            ej = ejercicioRepo.findById(ejercicioId)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ejercicio no existe"));
+        PausaRealizada pausa = new PausaRealizada();
+        pausa.setUsuarioId(request.usuarioId());
+        pausa.setEjercicioId(request.ejercicioId());
+        pausa.setFecha(ahoraBogota);
+        pausa.setCompletada(completada);
+        pausa.setTipo(tipo);
+        pausa.setCuentaSst(cuentaSst);
+        pausa.setPlanEjercicioId(planEjercicioId);
+
+        PausaRealizada guardada = pausaRepo.save(pausa);
+
+        if (completada) {
+            actualizarEstadisticas(request.usuarioId(), ahoraBogota.toLocalDate(), ejercicio.getDuracion());
         }
 
-        boolean completada = Boolean.TRUE.equals(req.completada());
-        PausaRealizada p = new PausaRealizada();
-        p.setUsuarioId(req.usuarioId());
-        p.setEjercicioId(ejercicioId);
-        LocalDateTime ahoraBogota = LocalDateTime.now(ZONA_BOGOTA);
-        p.setFecha(ahoraBogota);
-        p.setCompletada(completada);
-        p.setTipo(tipo);
-        p = pausaRepo.save(p);
+        return guardada;
+    }
 
-        // Las estadísticas son el seguimiento SST: solo las alimenta un
-        // ejercicio detectado confirmado. Las rutinas cuentan para logros,
-        // que se calculan desde /pausas-realizadas en la app.
-        if (completada && !esRutina) {
-            LocalDate hoyBogota = ahoraBogota.toLocalDate();
-            Estadistica e = estadisticaRepo.findByUsuarioIdAndFecha(req.usuarioId(), hoyBogota)
-                    .orElseGet(() -> {
-                        Estadistica n = new Estadistica();
-                        n.setUsuarioId(req.usuarioId());
-                        n.setFecha(hoyBogota);
-                        n.setPausasRealizadas(0);
-                        n.setMinutosActivos(0);
-                        return n;
-                    });
-            e.setPausasRealizadas(e.getPausasRealizadas() + 1);
-            e.setMinutosActivos(e.getMinutosActivos() + (ej.getDuracion() == null ? 0 : ej.getDuracion()));
-            estadisticaRepo.save(e);
+    private void actualizarEstadisticas(Long usuarioId, LocalDate fecha, Integer duracionEjercicio) {
+        int minutos = duracionEjercicio != null ? duracionEjercicio : 1;
+        java.util.Optional<Estadistica> existenteOpt = estadisticaRepo.findByUsuarioIdAndFecha(usuarioId, fecha); Estadistica existente = existenteOpt == null ? null : existenteOpt.orElse(null);
+        if (existente != null) {
+            existente.setPausasRealizadas((existente.getPausasRealizadas() == null ? 0 : existente.getPausasRealizadas()) + 1);
+            existente.setMinutosActivos((existente.getMinutosActivos() == null ? 0 : existente.getMinutosActivos()) + minutos);
+            estadisticaRepo.save(existente);
+        } else {
+            Estadistica nueva = new Estadistica();
+            nueva.setUsuarioId(usuarioId);
+            nueva.setPausasRealizadas(1);
+            nueva.setMinutosActivos(minutos);
+            nueva.setFecha(fecha);
+            estadisticaRepo.save(nueva);
         }
-        return p;
     }
 }

@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Rangos de pausas activas diarias definidos por el líder SST.
@@ -41,6 +43,23 @@ class SstMetasConfig {
     if (pausas < buenoDesde) return 'Regular';
     if (pausas < excelenteDesde) return 'Bueno';
     return 'Excelente';
+  }
+
+  /// Meta diaria SST (valor "bueno").
+  int get diaria => buenoDesde;
+
+  /// Meta semanal SST por defecto (5 días hábiles * diaria).
+  int get semanal => diaria * 5;
+
+  bool cumple(int valor) => valor >= diaria;
+
+  /// Color semáforo para un conteo semanal (o diario) contra la meta.
+  /// Verde=cumple/excelente, azul=en progreso (>= malo), rojo=bajo.
+  Color semaforo(int valor) {
+    if (valor >= semanal) return const Color(0xFF15803D);
+    if (valor >= (semanal / 2).ceil()) return const Color(0xFFD97706);
+    if (valor > 0) return const Color(0xFFD97706);
+    return const Color(0xFF64748B);
   }
 
   Map<String, dynamic> toJson() => {

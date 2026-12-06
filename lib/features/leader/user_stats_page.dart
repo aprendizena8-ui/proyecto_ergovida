@@ -29,7 +29,8 @@ class _UserStatsPageState extends State<UserStatsPage> {
 
   List<dynamic> _estadisticas = const [];
   List<dynamic> _pausas = const [];
-  PlanDia _planHoy = PlanDia.vacio();
+  List<PlanDia> _semana = const [];
+  PlanDia _planHoy = PlanDia.vacio('', 0);
   SstMetasConfig _metas = const SstMetasConfig();
   bool _cargando = true;
   String? _error;
@@ -50,19 +51,26 @@ class _UserStatsPageState extends State<UserStatsPage> {
     }
 
     try {
-      final resultados = await Future.wait([
+      final resultados = await Future.wait<dynamic>([
         _estadisticasService.obtenerPorUsuario(widget.usuario.id),
         _pausaService.obtenerPorUsuario(widget.usuario.id),
         SstMetasService.instance.cargar(),
-        _planSemanalService.obtenerPlanDia(usuarioId: widget.usuario.id),
+        _planSemanalService.semanaUsuario(widget.usuario.id),
       ]);
       if (!mounted) return;
       final indiceHoy = (DateTime.now().weekday - 1).clamp(0, 4);
+      final semana = (resultados[3] as List<PlanDia>);
+      final hoy = DateTime.now();
+      final fechaHoy = '${hoy.year}-${hoy.month.toString().padLeft(2, '0')}-${hoy.day.toString().padLeft(2, '0')}';
+      final planHoy = semana.isEmpty
+          ? PlanDia.vacio(fechaHoy, hoy.weekday)
+          : semana.firstWhere((d) => d.fecha == fechaHoy, orElse: () => semana.first);
       setState(() {
         _estadisticas = resultados[0] as List<dynamic>;
         _pausas = resultados[1] as List<dynamic>;
         _metas = resultados[2] as SstMetasConfig;
-        _planHoy = resultados[3] as PlanDia;
+        _semana = semana;
+        _planHoy = planHoy;
         _diaSeleccionado = indiceHoy;
         _cargando = false;
       });
@@ -76,705 +84,771 @@ class _UserStatsPageState extends State<UserStatsPage> {
   }
 
   Future<void> _abrirMetas() async {
-    final resultado = await showDialog<SstMetasConfig>(
+    final cambiadas = await showDialog<bool>(
       context: context,
       builder: (_) => SstMetasDialog(config: _metas),
     );
-    if (resultado == null) return;
-    try {
-      await SstMetasService.instance.guardar(resultado);
-      if (!mounted) return;
-      setState(() => _metas = resultado);
-      _mensaje('Metas de pausas activas actualizadas');
-    } catch (_) {
-      if (!mounted) return;
-      _mensaje('No se pudieron guardar las metas', ok: false);
+    if (cambiadas == true) {
+      await _cargar();
     }
   }
 
-  void _mensaje(String texto, {bool ok = true}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: ok ? const Color(0xFF15803D) : AppPalette.danger,
-        behavior: SnackBarBehavior.floating,
-        content: Text(texto),
-      ),
-    );
+  bool _mismaFecha(DateTime fecha, DateTime otra) {
+    return fecha.year == otra.year &&
+        fecha.month == otra.month &&
+        fecha.day == otra.day;
   }
 
-  List<_DiaPausas> _construirDias() {
+  DateTime? _parsearFecha(dynamic value) {
+    if (value == null) return null;
+    return DateTime.tryParse(value.toString());
+  }
+
+  int _asInt(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  String _nombreDia(DateTime fecha) {
+    const nombres = ['Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab', 'Dom'];
+    return nombres[(fecha.weekday - 1).clamp(0, 6)];
+  }
+
+  String _nombreDiaLargo(int weekday) {
+    const nombres = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+    return nombres[(weekday - 1).clamp(0, 6)];
+  }
+
+  String _horaAmPm(String hora) {
+    final partes = hora.split(':');
+    if (partes.length < 2) return hora;
+    final h = int.tryParse(partes[0]) ?? 0;
+    final m = int.tryParse(partes[1]) ?? 0;
+    final sufijo = h >= 12 ? 'p. m.' : 'a. m.';
+    final hora12 = h % 12 == 0 ? 12 : h % 12;
+    return '$hora12:${m.toString().padLeft(2, '0')} $sufijo';
+  }
+
+  List<DateTime> _semanaActual() {
     final hoy = DateTime.now();
     final inicio = DateTime(
       hoy.year,
       hoy.month,
       hoy.day,
     ).subtract(Duration(days: hoy.weekday - 1));
-
-    final porDia = <String, int>{};
-    for (final item in _estadisticas.whereType<Map>()) {
-      final clave = _fechaKey(item['fecha']);
-      if (clave == null) continue;
-      final cantidad = _asInt(item['pausasRealizadas']);
-      porDia[clave] = (porDia[clave] ?? 0) + cantidad;
-    }
-
-    // Respaldo: si no hay fila de estadísticas para ese día, se cuentan los
-    // ejercicios detectados y completados registrados en pausas_realizadas.
-    final detectadosPorDia = <String, int>{};
-    for (final item in _pausas.whereType<Map>()) {
-      if (item['completada'] != true ||
-          !ActivityTypes.isDetected(item['tipo'])) {
-        continue;
-      }
-      final clave = _fechaKey(item['fecha']);
-      if (clave == null) continue;
-      detectadosPorDia[clave] = (detectadosPorDia[clave] ?? 0) + 1;
-    }
-
-    const nombres = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
-    return List.generate(5, (index) {
-      final fecha = inicio.add(Duration(days: index));
-      final clave = _fechaKey(fecha);
-      final cantidad = porDia[clave] ?? detectadosPorDia[clave] ?? 0;
-      return _DiaPausas(
-        nombre: nombres[index],
-        corto: const ['Lun', 'Mar', 'Mié', 'Jue', 'Vie'][index],
-        fecha: fecha,
-        cantidad: cantidad,
-      );
-    });
+    return List.generate(7, (indice) => inicio.add(Duration(days: indice)));
   }
 
-  Color _color(int pausas) {
-    if (pausas <= 0) return const Color(0xFF94A3B8);
-    if (pausas <= _metas.maloHasta) return AppPalette.danger;
-    if (pausas < _metas.buenoDesde) return AppPalette.warning;
-    if (pausas < _metas.excelenteDesde) return AppPalette.blue;
-    return AppPalette.success;
+  List<int> _conteoPorDia(List<DateTime> dias, {bool obligatorias = true}) {
+    return dias.map((dia) {
+      return _pausas.where((item) {
+        if (item is! Map<String, dynamic>) return false;
+        final completada = item['completada'] == true;
+        final tipo = ActivityTypes.normalize(item['tipo']?.toString());
+        final fecha = _parsearFecha(item['fecha']);
+        if (!completada || fecha == null) return false;
+        if ((ActivityTypes.isDetected(tipo)) != obligatorias) return false;
+        return _mismaFecha(fecha, dia);
+      }).length;
+    }).toList();
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF0B1424) : const Color(0xFFEAF3F8);
     final textPrimary = isDark ? Colors.white : brandText;
     final textSecondary = isDark ? const Color(0xFFCBD5E1) : brandMuted;
-    final nombre = widget.usuario.nombre.isEmpty
-        ? 'Usuario'
-        : widget.usuario.nombre;
+    final dias = _semanaActual();
+    final obligatorias = _conteoPorDia(dias, obligatorias: true);
+    final opcionales = _conteoPorDia(dias, obligatorias: false);
+    final colorObligatorias = _metas.semaforo(obligatorias[_diaSeleccionado]);
+    final indiceHoy = (DateTime.now().weekday - 1).clamp(0, 4);
+
+    final diasHabiles = dias.where((d) => d.weekday <= 5).toList();
+    final obligatoriasHabiles = [
+      for (var i = 0; i < dias.length; i++)
+        if (dias[i].weekday <= 5) obligatorias[i],
+    ];
+    final metaSstSemanal = _metas.semanal;
+    final totalObligatoriasSemana = obligatoriasHabiles.fold<int>(
+      0,
+      (suma, valor) => suma + valor,
+    );
+    final cumplioMetaSst = totalObligatoriasSemana >= metaSstSemanal;
+    final diasQueCumplieron = obligatoriasHabiles
+        .where((valor) => _metas.cumple(valor))
+        .length;
+
+    final total = _estadisticas.fold<int>(
+      0,
+      (suma, item) => suma + _asInt((item as Map<String, dynamic>)['total']),
+    );
+    final completadas = _estadisticas.fold<int>(
+      0,
+      (suma, item) =>
+          suma + _asInt((item as Map<String, dynamic>)['completadas']),
+    );
+    final efectividad = total == 0
+        ? 0
+        : ((completadas / total) * 100).round();
 
     return Scaffold(
-      backgroundColor: bg,
+      backgroundColor: isDark
+          ? const Color(0xFF0B1424)
+          : const Color(0xFFEAF3F8),
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Estadísticas de pausas',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
-            ),
-            Text(
-              nombre,
-              style: TextStyle(
-                color: isDark ? const Color(0xFF9FB3C8) : brandMuted,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
+        title: Text(
+          widget.usuario.nombre,
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         backgroundColor: Colors.transparent,
         foregroundColor: textPrimary,
         actions: [
           IconButton(
+            tooltip: 'Metas SST',
+            onPressed: _abrirMetas,
+            icon: const Icon(Icons.tune_rounded),
+          ),
+          IconButton(
             tooltip: 'Actualizar',
             onPressed: _cargar,
             icon: const Icon(Icons.refresh_rounded),
           ),
-          IconButton(
-            tooltip: 'Configurar metas',
-            onPressed: _abrirMetas,
-            icon: const Icon(Icons.tune_rounded),
-          ),
-          const SizedBox(width: 4),
         ],
       ),
       body: _cargando
           ? const Center(child: CircularProgressIndicator(color: brandBlue))
+          : _error != null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  _error!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: textSecondary),
+                ),
+              ),
+            )
           : RefreshIndicator(
               onRefresh: _cargar,
               color: brandBlue,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(18, 18, 18, 80),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
                 children: [
-                  _encabezado(nombre, textPrimary, textSecondary),
-                  const SizedBox(height: 16),
-                  _planDelDia(textPrimary, textSecondary),
-                  const SizedBox(height: 16),
-                  if (_error != null) ...[
-                    Text(
-                      _error!,
-                      style: const TextStyle(color: AppPalette.danger),
+                  Text(
+                    'Estadísticas de pausas activas',
+                    style: TextStyle(
+                      color: textPrimary,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
                     ),
-                    const SizedBox(height: 12),
-                  ],
-                  _grafica(_construirDias(), textPrimary, textSecondary),
-                  const SizedBox(height: 16),
-                  _resumen(_construirDias(), textPrimary, textSecondary),
-                  const SizedBox(height: 16),
-                  _nota(textSecondary),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Metas SST (líder): ${_metas.diaria} al día · ${_metas.semanal} a la semana. '
+                    'Solo cuentan los ejercicios con detección. Las rutinas adicionales son opcionales.',
+                    style: TextStyle(color: textSecondary, height: 1.4),
+                  ),
+                  const SizedBox(height: 18),
+                  _tarjetaMetasSst(
+                    isDark: isDark,
+                    textPrimary: textPrimary,
+                    textSecondary: textSecondary,
+                  ),
+                  const SizedBox(height: 14),
+                  _tarjetaResumenSemana(
+                    isDark: isDark,
+                    textPrimary: textPrimary,
+                    textSecondary: textSecondary,
+                    totalObligatoriasSemana: totalObligatoriasSemana,
+                    metaSstSemanal: metaSstSemanal,
+                    cumplioMetaSst: cumplioMetaSst,
+                    diasQueCumplieron: diasQueCumplieron,
+                    totalDias: diasHabiles.length,
+                  ),
+                  const SizedBox(height: 18),
+                  // ===== Gráfica semanal (separada de práctica libre) =====
+                  AppSurface(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Semana actual (Lun - Vie)',
+                          style: TextStyle(
+                            color: textPrimary,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Toca un día para ver su detalle. Las rutinas opcionales se muestran aparte y no cuentan para la meta SST.',
+                          style: TextStyle(
+                            color: textSecondary,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            for (var i = 0; i < 5; i++)
+                              Expanded(
+                                child: _barraDia(
+                                  etiqueta: _nombreDia(dias[i]),
+                                  valor: obligatorias[i],
+                                  meta: _metas.diaria,
+                                  seleccionado: _diaSeleccionado == i,
+                                  esHoy: i == indiceHoy,
+                                  color: _metas.semaforo(obligatorias[i]),
+                                  onTap: () =>
+                                      setState(() => _diaSeleccionado = i),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        _chip(
+                          '${_nombreDiaLargo(dias[_diaSeleccionado].weekday)}: ${obligatorias[_diaSeleccionado]} ejercicio(s) SST (detección) · ${opcionales[_diaSeleccionado]} rutina(s) opcional(es)',
+                          colorObligatorias,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  _tarjetaOpcionales(
+                    isDark: isDark,
+                    textPrimary: textPrimary,
+                    textSecondary: textSecondary,
+                    valor: opcionales[_diaSeleccionado],
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _kpi(
+                          'Ejercicios SST',
+                          completadas.toString(),
+                          const Color(0xFF15803D),
+                          isDark,
+                          textPrimary,
+                          textSecondary,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _kpi(
+                          'Efectividad',
+                          '$efectividad%',
+                          brandBlue,
+                          isDark,
+                          textPrimary,
+                          textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
     );
   }
 
-  Widget _planDelDia(Color textPrimary, Color textSecondary) {
-    if (!_planHoy.hayPlan) {
-      return AppSurface(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          children: [
-            const Icon(Icons.event_busy_rounded, color: brandBlue),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Este usuario no tiene una meta asignada para hoy. '
-                'Se mantiene el comportamiento anterior de estadísticas.',
-                style: TextStyle(color: textSecondary, fontSize: 11.5),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final color = _planHoy.completo ? AppPalette.success : brandBlue;
-    final progreso = _planHoy.metaTotal <= 0
-        ? 0.0
-        : (_planHoy.realizadoTotal / _planHoy.metaTotal).clamp(0.0, 1.0);
+  Widget _tarjetaMetasSst({
+    required bool isDark,
+    required Color textPrimary,
+    required Color textSecondary,
+  }) {
+    final plan = _planHoy;
+    final meta = plan.metaTotal;
+    final estadoColor = plan.completo
+        ? const Color(0xFF15803D)
+        : (plan.estadoGeneral == 'NO_CUMPLIDO' ? const Color(0xFFCF3A3A) : brandBlue);
 
     return AppSurface(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.track_changes_rounded, color: color, size: 20),
-              const SizedBox(width: 8),
+              IconBadge(icon: Icons.track_changes_rounded, color: estadoColor),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Metas de la líder SST',
+                      style: TextStyle(
+                        color: textPrimary,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      plan.tieneMeta
+                          ? 'Estado por día y por franja (según plan y hora del servidor).'
+                          : 'Hoy no hay ejercicios asignados por la líder SST.',
+                      style: TextStyle(color: textSecondary, fontSize: 12.5),
+                    ),
+                  ],
+                ),
+              ),
+              if (plan.tieneMeta)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: estadoColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    plan.completo ? 'Cumplido' : (plan.estadoGeneral == 'NO_CUMPLIDO' ? 'No cumplido' : 'Pendiente'),
+                    style: TextStyle(color: estadoColor, fontSize: 11, fontWeight: FontWeight.w800),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (!plan.tieneMeta)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: brandBlue.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: brandBlue.withValues(alpha: 0.10)),
+              ),
+              child: Text(
+                'Este usuario puede seguir haciendo pausas activas (práctica libre), pero no tiene una meta SST asignada para hoy.',
+                style: TextStyle(color: textSecondary, fontSize: 12.5, height: 1.4),
+              ),
+            )
+          else ...[
+            Text(
+              'Hoy: ${plan.realizadoTotal.clamp(0, meta)}/$meta completados (SST)',
+              style: TextStyle(color: textPrimary, fontSize: 13, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: meta == 0 ? 0 : (plan.realizadoTotal / meta).clamp(0.0, 1.0),
+                minHeight: 8,
+                backgroundColor: brandBlue.withValues(alpha: 0.10),
+                valueColor: AlwaysStoppedAnimation<Color>(estadoColor),
+              ),
+            ),
+            const SizedBox(height: 12),
+            for (final franja in plan.franjas) ...[
+              _franjaDetalle(franja, isDark, textPrimary, textSecondary),
+              const SizedBox(height: 8),
+            ],
+            const SizedBox(height: 4),
+            const Divider(height: 20),
+            Text('Semana (estado por día)', style: TextStyle(color: textPrimary, fontWeight: FontWeight.w800, fontSize: 13)),
+            const SizedBox(height: 8),
+            for (final dia in _semana) _filaDiaSemana(dia, textPrimary, textSecondary),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF7ED),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFFED7AA)),
+              ),
+              child: const Text(
+                'Práctica libre (fuera de franja o sin plan): no cuenta para SST. Sí cuenta para logros y estadísticas personales.',
+                style: TextStyle(color: Color(0xFF9A3412), fontSize: 11, height: 1.35, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _franjaDetalle(FranjaMetaDia franja, bool isDark, Color textPrimary, Color textSecondary) {
+    final color = franja.completa
+        ? const Color(0xFF15803D)
+        : (franja.noCumplida ? const Color(0xFFCF3A3A) : (franja.activa ? brandBlue : brandMuted));
+    final icon = franja.completa
+        ? Icons.check_circle_rounded
+        : (franja.noCumplida ? Icons.cancel_rounded : Icons.schedule_rounded);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.16)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 16, color: color),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Meta de hoy',
+                  '${_horaAmPm(franja.hora)} · ${franja.duracionMinutos} min',
+                  style: TextStyle(color: textPrimary, fontSize: 12.5, fontWeight: FontWeight.w800),
+                ),
+              ),
+              Text(franja.estadoLabel, style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w800)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          for (final ej in franja.ejercicios)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                children: [
+                  Icon(ej.cumplido ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                      size: 14, color: ej.cumplido ? const Color(0xFF15803D) : textSecondary),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(ej.nombre, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: textPrimary, fontSize: 11.5))),
+                  Text('${ej.realizado}/${ej.cantidad}', style: TextStyle(color: textSecondary, fontSize: 10.5, fontWeight: FontWeight.w700)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _filaDiaSemana(PlanDia dia, Color textPrimary, Color textSecondary) {
+    final fecha = DateTime.tryParse(dia.fecha);
+    final nombre = fecha == null ? 'Día ${dia.diaSemana}' : _nombreDiaLargo(fecha.weekday);
+    Color color;
+    String estado;
+    IconData icon;
+    if (!dia.tieneMeta) {
+      color = brandMuted; estado = 'Sin plan'; icon = Icons.remove_circle_outline_rounded;
+    } else if (dia.completo) {
+      color = const Color(0xFF15803D); estado = 'Cumplido'; icon = Icons.check_circle_rounded;
+    } else if (dia.estadoGeneral == 'NO_CUMPLIDO') {
+      color = const Color(0xFFCF3A3A); estado = 'No cumplido'; icon = Icons.cancel_rounded;
+    } else {
+      color = brandBlue; estado = 'Pendiente'; icon = Icons.schedule_rounded;
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 8),
+          Expanded(child: Text(nombre, style: TextStyle(color: textPrimary, fontSize: 12.5, fontWeight: FontWeight.w600))),
+          Text(dia.tieneMeta ? '${dia.realizadoTotal}/${dia.metaTotal}' : '—', style: TextStyle(color: textSecondary, fontSize: 11, fontWeight: FontWeight.w700)),
+          const SizedBox(width: 10),
+          Container(
+            width: 88,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
+            child: Text(estado, style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w800)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tarjetaOpcionales({
+    required bool isDark,
+    required Color textPrimary,
+    required Color textSecondary,
+    required int valor,
+  }) {
+    final color = valor > 0 ? const Color(0xFF0F766E) : brandMuted;
+    return AppSurface(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          IconBadge(
+            icon: Icons.self_improvement_rounded,
+            color: color,
+            size: 42,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Rutinas adicionales (opcionales)',
                   style: TextStyle(
                     color: textPrimary,
                     fontWeight: FontWeight.w800,
                     fontSize: 14,
                   ),
                 ),
-              ),
-              Text(
-                '${_planHoy.realizadoTotal} de ${_planHoy.metaTotal}',
-                style: TextStyle(
-                  color: color,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 12,
+                const SizedBox(height: 2),
+                Text(
+                  'No cuentan para la meta SST. Sí cuentan para logros y estadísticas personales.',
+                  style: TextStyle(
+                    color: textSecondary,
+                    fontSize: 12,
+                    height: 1.35,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: progreso,
-              minHeight: 7,
-              backgroundColor: const Color(0xFFE2EBF2),
-              valueColor: AlwaysStoppedAnimation<Color>(color),
+              ],
             ),
           ),
-          const SizedBox(height: 8),
-          for (final ejercicio in _planHoy.ejercicios)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Row(
-                children: [
-                  Icon(
-                    ejercicio.cumplido
-                        ? Icons.check_circle_rounded
-                        : Icons.radio_button_unchecked_rounded,
-                    size: 15,
-                    color: ejercicio.cumplido ? color : textSecondary,
-                  ),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
-                      ejercicio.nombre,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: textPrimary, fontSize: 11.5),
-                    ),
-                  ),
-                  Text(
-                    '${ejercicio.realizado} de ${ejercicio.cantidad}',
-                    style: TextStyle(
-                      color: ejercicio.cumplido ? color : textSecondary,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
+          Text(
+            valor.toString(),
+            style: TextStyle(
+              color: color,
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
             ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _encabezado(String nombre, Color textPrimary, Color textSecondary) {
-    final inicio = _construirDias().first.fecha;
-    final fin = _construirDias().last.fecha;
-    return Row(
-      children: [
-        CircleAvatar(
-          radius: 24,
-          backgroundColor: brandBlue.withValues(alpha: 0.12),
-          child: const Icon(Icons.person_rounded, color: brandBlue),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                nombre,
-                style: TextStyle(
-                  color: textPrimary,
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
+  Widget _barraDia({
+    required String etiqueta,
+    required int valor,
+    required int meta,
+    required bool seleccionado,
+    required bool esHoy,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    final alto = (valor / (meta < 1 ? 1 : meta)).clamp(0.0, 1.0);
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Text(
+              valor.toString(),
+              style: TextStyle(
+                color: color,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 6),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              height: 150,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: seleccionado
+                    ? color.withValues(alpha: 0.10)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: seleccionado
+                      ? color.withValues(alpha: 0.35)
+                      : Colors.transparent,
                 ),
               ),
-              Text(
-                'Semana del ${inicio.day}/${inicio.month} al '
-                '${fin.day}/${fin.month} · lunes a viernes',
-                style: TextStyle(color: textSecondary, fontSize: 12),
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOutCubic,
+                  height: 20 + (110 * alto),
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [color.withValues(alpha: 0.72), color],
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              etiqueta,
+              style: TextStyle(
+                color: esHoy ? brandBlue : brandMuted,
+                fontSize: 11,
+                fontWeight: esHoy ? FontWeight.w800 : FontWeight.w600,
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
-  Widget _grafica(
-    List<_DiaPausas> dias,
+  Widget _chip(String texto, Color color) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.18)),
+      ),
+      child: Text(
+        texto,
+        style: TextStyle(
+          color: color,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
+  Widget _kpi(
+    String etiqueta,
+    String valor,
+    Color color,
+    bool isDark,
     Color textPrimary,
     Color textSecondary,
   ) {
-    var mayor = 0;
-    for (final dia in dias) {
-      if (dia.cantidad > mayor) mayor = dia.cantidad;
-    }
-    final techo = mayor > _metas.excelenteDesde ? mayor : _metas.excelenteDesde;
-    final escala = (techo * 1.15).toDouble();
-    const double altoMaximoBarras = 180.0;
-
     return AppSurface(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(
+            etiqueta,
+            style: TextStyle(
+              color: textSecondary,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            valor,
+            style: TextStyle(
+              color: color,
+              fontSize: 28,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tarjetaResumenSemana({
+    required bool isDark,
+    required Color textPrimary,
+    required Color textSecondary,
+    required int totalObligatoriasSemana,
+    required int metaSstSemanal,
+    required bool cumplioMetaSst,
+    required int diasQueCumplieron,
+    required int totalDias,
+  }) {
+    final color = cumplioMetaSst
+        ? const Color(0xFF15803D)
+        : (totalObligatoriasSemana > 0
+              ? const Color(0xFFD97706)
+              : const Color(0xFF64748B));
+    final etiqueta = cumplioMetaSst
+        ? 'Completó'
+        : (totalObligatoriasSemana > 0 ? 'En progreso' : 'No completo');
+
+    return AppSurface(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           Row(
             children: [
+              IconBadge(
+                icon: cumplioMetaSst
+                    ? Icons.verified_rounded
+                    : Icons.shield_moon_rounded,
+                color: color,
+              ),
+              const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  'Pausas activas por día',
-                  style: TextStyle(
-                    color: textPrimary,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Meta semanal SST',
+                      style: TextStyle(
+                        color: textPrimary,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Ejercicios con detección de movimiento (Lun-Vie).',
+                      style: TextStyle(color: textSecondary, fontSize: 12.5),
+                    ),
+                  ],
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
-                  vertical: 4,
+                  vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: AppPalette.blue.withValues(alpha: 0.1),
+                  color: color.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  'Meta diaria: ${_metas.buenoDesde}',
-                  style: const TextStyle(
-                    color: AppPalette.blue,
+                  etiqueta,
+                  style: TextStyle(
+                    color: color,
                     fontSize: 11,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Toca una barra para ver el detalle del día. '
-            'La altura es proporcional al número de pausas.',
-            style: TextStyle(color: textSecondary, fontSize: 11.5),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            height: 258,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: List.generate(dias.length, (index) {
-                return Expanded(
-                  child: _barra(
-                    dias[index],
-                    index,
-                    escala,
-                    altoMaximoBarras,
-                    textSecondary,
-                  ),
-                );
-              }),
-            ),
           ),
           const SizedBox(height: 14),
-          _leyenda(textSecondary),
-          const SizedBox(height: 12),
-          _detalle(dias[_diaSeleccionado]),
-        ],
-      ),
-    );
-  }
-
-  Widget _barra(
-    _DiaPausas dia,
-    int index,
-    double escala,
-    double altoMaximo,
-    Color textSecondary,
-  ) {
-    final color = _color(dia.cantidad);
-    final double altura = dia.cantidad <= 0
-        ? 6.0
-        : (dia.cantidad / escala * altoMaximo).clamp(10.0, altoMaximo);
-    final seleccionada = _diaSeleccionado == index;
-
-    return Semantics(
-      label: '${dia.nombre}: ${dia.cantidad} pausas activas',
-      value: _metas.clasificar(dia.cantidad),
-      child: InkWell(
-        onTap: () => setState(() => _diaSeleccionado = index),
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 3),
-          decoration: seleccionada
-              ? BoxDecoration(
-                  color: color.withValues(alpha: 0.07),
-                  borderRadius: BorderRadius.circular(14),
-                )
-              : null,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Text(
-                '${dia.cantidad}',
-                style: TextStyle(
-                  color: color,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Container(
-                height: altura,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [color.withValues(alpha: 0.62), color],
-                  ),
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(12),
-                    bottom: Radius.circular(6),
-                  ),
-                  boxShadow: seleccionada
-                      ? [
-                          BoxShadow(
-                            color: color.withValues(alpha: 0.35),
-                            blurRadius: 14,
-                            offset: const Offset(0, 6),
-                          ),
-                        ]
-                      : null,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                dia.corto,
-                style: TextStyle(
-                  color: seleccionada ? color : textSecondary,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Text(
-                '${dia.fecha.day}/${dia.fecha.month}',
-                style: TextStyle(color: textSecondary, fontSize: 9.5),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _leyenda(Color textSecondary) {
-    return Wrap(
-      spacing: 10,
-      runSpacing: 8,
-      children: [
-        _chip(AppPalette.danger, 'Bajo ≤ ${_metas.maloHasta}'),
-        _chip(
-          AppPalette.warning,
-          'Regular ${_metas.maloHasta + 1}–${_metas.buenoDesde - 1}',
-        ),
-        _chip(
-          AppPalette.blue,
-          'Bueno ${_metas.buenoDesde}–${_metas.excelenteDesde - 1}',
-        ),
-        _chip(AppPalette.success, 'Excelente ≥ ${_metas.excelenteDesde}'),
-      ],
-    );
-  }
-
-  Widget _chip(Color color, String texto) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 6),
           Text(
-            texto,
+            '$totalObligatoriasSemana de $metaSstSemanal ejercicios SST esta semana',
             style: TextStyle(
-              color: color,
-              fontSize: 10.5,
+              color: textPrimary,
+              fontSize: 14,
               fontWeight: FontWeight.w700,
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _detalle(_DiaPausas dia) {
-    final color = _color(dia.cantidad);
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withValues(alpha: 0.24)),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.insights_rounded, color: color),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${dia.nombre} ${dia.fecha.day}/${dia.fecha.month}',
-                  style: TextStyle(
-                    color: color,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12.5,
-                  ),
-                ),
-                Text(
-                  '${dia.cantidad} pausas activas · '
-                  '${_metas.clasificar(dia.cantidad)}',
-                  style: TextStyle(color: color, fontSize: 11.5),
-                ),
-              ],
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              value: (totalObligatoriasSemana / metaSstSemanal).clamp(
+                0.0,
+                1.0,
+              ),
+              minHeight: 8,
+              backgroundColor: color.withValues(alpha: 0.12),
+              valueColor: AlwaysStoppedAnimation<Color>(color),
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _resumen(
-    List<_DiaPausas> dias,
-    Color textPrimary,
-    Color textSecondary,
-  ) {
-    var total = 0;
-    var activos = 0;
-    var mejor = dias.first;
-    for (final dia in dias) {
-      total += dia.cantidad;
-      if (dia.cantidad > 0) activos++;
-      if (dia.cantidad > mejor.cantidad) mejor = dia;
-    }
-    final promedio = (total / dias.length).round();
-
-    return Column(
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: _metrica(
-                'Total de pausas',
-                '$total',
-                Icons.fact_check_rounded,
-                brandBlue,
-                textPrimary,
-                textSecondary,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _metrica(
-                'Promedio diario',
-                '$promedio',
-                Icons.show_chart_rounded,
-                AppPalette.teal,
-                textPrimary,
-                textSecondary,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _metrica(
-                'Días activos',
-                '$activos de 5',
-                Icons.calendar_month_rounded,
-                AppPalette.warning,
-                textPrimary,
-                textSecondary,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _metrica(
-                'Mejor día',
-                mejor.corto,
-                Icons.emoji_events_outlined,
-                AppPalette.success,
-                textPrimary,
-                textSecondary,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _metrica(
-    String titulo,
-    String valor,
-    IconData icono,
-    Color color,
-    Color textPrimary,
-    Color textSecondary,
-  ) {
-    return AppSurface(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icono, color: color, size: 20),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Text(
-            valor,
+            '$diasQueCumplieron de $totalDias días hábiles cumplieron la meta diaria de ${_metas.diaria}.',
             style: TextStyle(
-              color: textPrimary,
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          Text(titulo, style: TextStyle(color: textSecondary, fontSize: 11)),
-        ],
-      ),
-    );
-  }
-
-  Widget _nota(Color textSecondary) {
-    return AppSurface(
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.info_outline_rounded, color: brandBlue, size: 19),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Los rangos se ajustan con el botón de configuración. '
-              'Se guardan en este dispositivo del líder SST; para que apliquen '
-              'a todos los usuarios en otros dispositivos se necesitaría un '
-              'endpoint en el backend.',
-              style: TextStyle(color: textSecondary, fontSize: 11.5),
+              color: textSecondary,
+              fontSize: 12.5,
+              height: 1.4,
             ),
           ),
         ],
       ),
     );
   }
-
-  static int _asInt(dynamic value) {
-    if (value is int) return value;
-    if (value is num) return value.toInt();
-    return int.tryParse(value?.toString() ?? '') ?? 0;
-  }
-
-  static DateTime? _parseFecha(dynamic value) {
-    if (value == null) return null;
-    if (value is List && value.length >= 3) {
-      return DateTime(_asInt(value[0]), _asInt(value[1]), _asInt(value[2]));
-    }
-    final raw = value.toString();
-    return DateTime.tryParse(raw) ?? DateTime.tryParse(raw.split('T').first);
-  }
-
-  static String? _fechaKey(dynamic value) {
-    final parsed = _parseFecha(value);
-    if (parsed == null) return null;
-    final mes = parsed.month.toString().padLeft(2, '0');
-    final dia = parsed.day.toString().padLeft(2, '0');
-    return '${parsed.year}-$mes-$dia';
-  }
-}
-
-class _DiaPausas {
-  final String nombre;
-  final String corto;
-  final DateTime fecha;
-  final int cantidad;
-
-  const _DiaPausas({
-    required this.nombre,
-    required this.corto,
-    required this.fecha,
-    required this.cantidad,
-  });
 }

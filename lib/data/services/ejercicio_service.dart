@@ -26,25 +26,27 @@ class EjercicioService {
   }
 
   // POST: Guarda la pausa realizada asociada a usuario_id y ejercicio_id en la BD
-  Future<bool> registrarPausa({
+  Future<Map<String, dynamic>?> registrarPausa({
     required int usuarioId,
     int? ejercicioId,
     required bool completada,
     String tipo = ActivityTypes.detectedExercise,
   }) async {
     try {
-      await ApiClient.post('/pausas-realizadas', {
+      final data = await ApiClient.post('/pausas-realizadas', {
         'usuarioId': usuarioId,
         'ejercicioId': ejercicioId ?? 0,
         'completada': completada,
         'tipo': ActivityTypes.normalize(tipo),
       });
       ultimoError = null;
-      return true;
+      if (data is Map<String, dynamic>) return data;
+      if (data is Map) return Map<String, dynamic>.from(data);
+      return const <String, dynamic>{'ok': true};
     } catch (e) {
       ultimoError = _detalleError(e);
-      print('Error al guardar pausa en la BD: $e');
-      return false;
+      print('Error al guardar pausa en la BD: e');
+      return null;
     }
   }
 

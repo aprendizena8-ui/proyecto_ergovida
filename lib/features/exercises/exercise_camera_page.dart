@@ -2481,16 +2481,37 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
           completada: completada,
           tipo: tipo,
         )
-        .timeout(const Duration(seconds: 5), onTimeout: () => false);
+        .timeout(const Duration(seconds: 5), onTimeout: () => null);
 
-    if (!guardado) {
+    String? mensaje;
+    if (guardado == null) {
       debugPrint('No se pudo guardar la pausa en el backend');
+      mensaje = 'No se pudo registrar en el servidor. Revisa tu conexión.';
+    } else {
+      final cuentaSst = guardado['cuentaSst'] == true;
+      final esDetectado = ActivityTypes.normalize(tipo) == ActivityTypes.detectedExercise;
+      if (completada && esDetectado && cuentaSst) {
+        mensaje = 'Cuenta para SST: ejercicio registrado dentro de la franja asignada.';
+      } else if (completada && esDetectado && !cuentaSst) {
+        mensaje = 'Práctica libre: no cuenta para SST. Sí cuenta para tus logros y estadísticas personales.';
+      } else if (completada) {
+        mensaje = 'Actividad registrada en tus estadísticas personales (no cuenta para SST).';
+      }
     }
-
     if (!mounted) return;
+    if (mensaje != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(mensaje),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: mensaje.contains('no cuenta para SST')
+              ? const Color(0xFF9A3412)
+              : const Color(0xFF15803D),
+        ),
+      );
+    }
     Navigator.pop(context, completada);
   }
-
   void _finish({required bool timeUp, bool manual = false}) {
     _timer?.cancel();
     if (!mounted) return;

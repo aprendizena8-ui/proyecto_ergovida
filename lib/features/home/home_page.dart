@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../../core/constants/activity_types.dart';
 import '../../core/theme/app_responsive.dart';
@@ -121,7 +121,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       _estadisticasService.obtenerPorUsuario(_usuarioId),
       _pausaService.obtenerPorUsuario(_usuarioId),
       _ejercicioService.obtenerEjercicios(),
-      _planSemanalService.obtenerPlanDia(),
+      _planSemanalService.miMetaHoy(),
     ]);
 
     final estadisticas = resultados[0] as List<dynamic>;
@@ -332,14 +332,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 ),
                 _sheetRow(
                   Icons.local_fire_department_rounded,
-                  'Racha actual: $_rachaTotal días',
+                  'Racha actual: $_rachaTotal dÃƒÆ’Ã‚Â­as',
                   const Color(0xFFF97316),
                 ),
                 _sheetRow(
                   Icons.mood_rounded,
                   mood == null
-                      ? 'Aún no registras tu ánimo hoy'
-                      : 'Ánimo de hoy: ${MoodOption.forScore(mood.score).label}',
+                      ? 'AÃƒÆ’Ã‚Âºn no registras tu ÃƒÆ’Ã‚Â¡nimo hoy'
+                      : 'ÃƒÆ’Ã‚Ânimo de hoy: ${MoodOption.forScore(mood.score).label}',
                   AppPalette.blue,
                 ),
                 const SizedBox(height: 12),
@@ -402,33 +402,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
-            IconBadge(
-              icon: Icons.event_available_rounded,
-              color: AppPalette.blue,
-              size: 40,
-            ),
+            IconBadge(icon: Icons.event_available_rounded, color: AppPalette.blue, size: 40),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Meta de hoy',
-                    style: TextStyle(
-                      color: textPrimary,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 14,
-                    ),
-                  ),
+                  Text('Meta de hoy', style: TextStyle(color: textPrimary, fontWeight: FontWeight.w800, fontSize: 14)),
                   const SizedBox(height: 2),
                   Text(
-                    'Hoy no tienes ejercicios asignados por el Líder SST. '
-                    'Puedes continuar con tus pausas activas como siempre.',
-                    style: TextStyle(
-                      color: textSecondary,
-                      fontSize: 11.5,
-                      height: 1.35,
-                    ),
+                    'Hoy no tienes ejercicios asignados por el LÃƒÂ­der SST. '
+                    'Puedes continuar con tus pausas activas (prÃƒÂ¡ctica libre: no cuenta para SST, sÃƒÂ­ para tus logros y estadÃƒÂ­sticas personales).',
+                    style: TextStyle(color: textSecondary, fontSize: 11.5, height: 1.35),
                   ),
                 ],
               ),
@@ -438,12 +423,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       );
     }
 
-    final progreso = plan.metaTotal <= 0
-        ? 0.0
-        : (plan.realizadoTotal / plan.metaTotal).clamp(0.0, 1.0);
-    final color = plan.completo
-        ? const Color(0xFF15803D)
-        : AppPalette.blue;
+    final progreso = plan.metaTotal <= 0 ? 0.0 : (plan.realizadoTotal / plan.metaTotal).clamp(0.0, 1.0);
+    final color = plan.completo ? const Color(0xFF15803D) : (plan.estadoGeneral == 'NO_CUMPLIDO' ? const Color(0xFFCF3A3A) : AppPalette.blue);
 
     return AppSurface(
       padding: const EdgeInsets.all(16),
@@ -452,124 +433,101 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         children: [
           Row(
             children: [
-              IconBadge(
-                icon: plan.completo
-                    ? Icons.check_circle_rounded
-                    : Icons.track_changes_rounded,
-                color: color,
-                size: 40,
-              ),
+              IconBadge(icon: plan.completo ? Icons.check_circle_rounded : Icons.track_changes_rounded, color: color, size: 40),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Meta de hoy',
-                      style: TextStyle(
-                        color: textPrimary,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 14,
-                      ),
-                    ),
-                    Text(
-                      plan.modo == 'FIJO'
-                          ? 'Plan fijo del Líder SST'
-                          : 'Plan semanal del Líder SST',
-                      style: TextStyle(color: textSecondary, fontSize: 11),
-                    ),
+                    Text('Meta de hoy (SST)', style: TextStyle(color: textPrimary, fontWeight: FontWeight.w800, fontSize: 14)),
+                    Text(plan.modo == 'FIJO' ? 'Plan fijo del LÃƒÂ­der SST' : 'Plan semanal del LÃƒÂ­der SST', style: TextStyle(color: textSecondary, fontSize: 11)),
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  '${plan.realizadoTotal} de ${plan.metaTotal}',
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
+                child: Text('${plan.realizadoTotal} de ${plan.metaTotal}', style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w800)),
               ),
             ],
           ),
           const SizedBox(height: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: progreso,
-              minHeight: 8,
-              backgroundColor: isDark
-                  ? Colors.white.withValues(alpha: 0.1)
-                  : const Color(0xFFE2EBF2),
-              valueColor: AlwaysStoppedAnimation<Color>(color),
-            ),
+            child: LinearProgressIndicator(value: progreso, minHeight: 8, backgroundColor: isDark ? Colors.white.withValues(alpha: 0.1) : const Color(0xFFE2EBF2), valueColor: AlwaysStoppedAnimation<Color>(color)),
           ),
           const SizedBox(height: 6),
-          Text(
-            '${plan.realizadoTotal} de ${plan.metaTotal} hechos hoy',
-            style: TextStyle(
-              color: textSecondary,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 10),
-          for (final ejercicio in plan.ejercicios)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 7),
-              child: Row(
-                children: [
-                  Icon(
-                    ejercicio.cumplido
-                        ? Icons.check_circle_rounded
-                        : Icons.radio_button_unchecked_rounded,
-                    size: 17,
-                    color: ejercicio.cumplido ? color : textSecondary,
-                  ),
+          Text('${plan.realizadoTotal} de ${plan.metaTotal} hechos hoy (SST)', style: TextStyle(color: textSecondary, fontSize: 11.5, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 12),
+          for (final franja in plan.franjas) ...[
+            _franjaHomeCard(franja, isDark, textPrimary, textSecondary),
+            const SizedBox(height: 10),
+          ],
+          if (plan.franjas.isEmpty)
+            for (final ejercicio in plan.ejercicios)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 7),
+                child: Row(children: [
+                  Icon(ejercicio.cumplido ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, size: 17, color: ejercicio.cumplido ? color : textSecondary),
                   const SizedBox(width: 9),
-                  Expanded(
-                    child: Text(
-                      ejercicio.nombre,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: textPrimary,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    '${ejercicio.realizado} de ${ejercicio.cantidad}',
-                    style: TextStyle(
-                      color: ejercicio.cumplido ? color : textSecondary,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
+                  Expanded(child: Text(ejercicio.nombre, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: textPrimary, fontSize: 12.5, fontWeight: FontWeight.w600))),
+                  Text('${ejercicio.realizado} de ${ejercicio.cantidad}', style: TextStyle(color: ejercicio.cumplido ? color : textSecondary, fontSize: 11, fontWeight: FontWeight.w700)),
+                ]),
               ),
-            ),
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: const Color(0xFFFFF7ED), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFFED7AA))),
+            child: const Text('PrÃƒÂ¡ctica libre: puedes hacer ejercicios fuera de la franja, pero no cuentan para SST. SÃƒÂ­ cuentan para tus logros y estadÃƒÂ­sticas personales.', style: TextStyle(color: Color(0xFF9A3412), fontSize: 11, height: 1.35, fontWeight: FontWeight.w600)),
+          ),
           if ((plan.rutinasAdicionalesHoy) > 0)
-            Text(
-              '${plan.rutinasAdicionalesHoy} rutina(s) adicional(es) hoy · '
-              'no suman a la meta SST',
-              style: TextStyle(color: textSecondary, fontSize: 10.5),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('${plan.rutinasAdicionalesHoy} rutina(s) adicional(es) hoy Ã‚Â· no suman a la meta SST', style: TextStyle(color: textSecondary, fontSize: 10.5)),
             ),
         ],
       ),
     );
   }
 
+  Widget _franjaHomeCard(FranjaMetaDia franja, bool isDark, Color textPrimary, Color textSecondary) {
+    final color = franja.completa ? const Color(0xFF15803D) : (franja.noCumplida ? const Color(0xFFCF3A3A) : (franja.activa ? AppPalette.blue : brandMuted));
+    final mm = (franja.segundosRestantes ~/ 60).toString().padLeft(2, '0');
+    final ss = (franja.segundosRestantes % 60).toString().padLeft(2, '0');
+    String horaLabel(String hora) {
+      final p = hora.split(':'); if (p.length < 2) return hora;
+      final h = int.tryParse(p[0]) ?? 0; final m = int.tryParse(p[1]) ?? 0;
+      final suf = h >= 12 ? 'p. m.' : 'a. m.'; final h12 = h % 12 == 0 ? 12 : h % 12;
+      return '$h12:${m.toString().padLeft(2, '0')} $suf';
+    }
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(12), border: Border.all(color: color.withValues(alpha: 0.16))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(franja.completa ? Icons.check_circle_rounded : (franja.noCumplida ? Icons.cancel_rounded : Icons.schedule_rounded), size: 16, color: color),
+          const SizedBox(width: 6),
+          Expanded(child: Text('${horaLabel(franja.hora)} Ã‚Â· ${franja.duracionMinutos} min', style: TextStyle(color: textPrimary, fontSize: 12, fontWeight: FontWeight.w800))),
+          Text(franja.estadoLabel, style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w800)),
+        ]),
+        if (franja.activa) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Tiempo restante: $mm:$ss', style: const TextStyle(color: AppPalette.blue, fontSize: 11, fontWeight: FontWeight.w700))),
+        if (franja.noCumplida) const Padding(padding: EdgeInsets.only(top: 4), child: Text('Franja vencida: no se puede recuperar. Hacerla ahora cuenta solo como prÃƒÂ¡ctica libre.', style: TextStyle(color: Color(0xFFB42323), fontSize: 10.5, height: 1.35))),
+        const SizedBox(height: 8),
+        for (final ejercicio in franja.ejercicios)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(children: [
+              Icon(ejercicio.cumplido ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, size: 16, color: ejercicio.cumplido ? const Color(0xFF15803D) : textSecondary),
+              const SizedBox(width: 8),
+              Expanded(child: Text(ejercicio.nombre, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: textPrimary, fontSize: 12, fontWeight: FontWeight.w600))),
+              Text('${ejercicio.realizado} de ${ejercicio.cantidad}', style: TextStyle(color: ejercicio.cumplido ? const Color(0xFF15803D) : textSecondary, fontSize: 10.5, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+      ]),
+    );
+  }
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -620,7 +578,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                   ),
                             actions: [
                               IconButton(
-                                tooltip: 'Resumen del día',
+                                tooltip: 'Resumen del dÃƒÆ’Ã‚Â­a',
                                 onPressed: _mostrarCentroBienestar,
                                 icon: Badge(
                                   isLabelVisible: _realizadoMeta < _metaDiaria,
@@ -728,8 +686,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 ),
               ),
 
-              // En escritorio se conserva el botón flotante de prueba de
-              // notificaciones; en móvil se sustituye por navegación inferior.
+              // En escritorio se conserva el botÃƒÆ’Ã‚Â³n flotante de prueba de
+              // notificaciones; en mÃƒÆ’Ã‚Â³vil se sustituye por navegaciÃƒÆ’Ã‚Â³n inferior.
               floatingActionButton: wide
                   ? FloatingActionButton(
                       onPressed: () {
@@ -738,13 +696,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           service.mostrar(
                             titulo: 'ErgoVida - Prueba',
                             cuerpo:
-                                '¡Notificación nativa de Windows funcionando!',
+                                'Ãƒâ€šÃ‚Â¡NotificaciÃƒÆ’Ã‚Â³n nativa de Windows funcionando!',
                           );
                         } else {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
                               content: Text(
-                                'Las notificaciones nativas solo están disponibles en escritorio.',
+                                'Las notificaciones nativas solo estÃƒÆ’Ã‚Â¡n disponibles en escritorio.',
                               ),
                             ),
                           );
@@ -929,7 +887,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Tu bienestar empieza con pequeños momentos de pausa.',
+                          'Tu bienestar empieza con pequeÃƒÆ’Ã‚Â±os momentos de pausa.',
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.72),
                             fontSize: 14.5,
@@ -1139,7 +1097,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ),
       StatTile(
         title: 'Racha actual',
-        value: _cargando ? '...' : '$_rachaTotal días',
+        value: _cargando ? '...' : '$_rachaTotal dÃƒÆ’Ã‚Â­as',
         caption: 'Constancia',
         icon: Icons.local_fire_department_rounded,
         color: const Color(0xFFF97316),
@@ -1167,7 +1125,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final acciones = [
       _AccionRapida(
         titulo: 'Pausa guiada',
-        descripcion: 'Temporizador y respiración',
+        descripcion: 'Temporizador y respiraciÃƒÆ’Ã‚Â³n',
         icono: Icons.timer_rounded,
         color: AppPalette.teal,
         onTap: _abrirPausaGuiada,
@@ -1175,7 +1133,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ),
       _AccionRapida(
         titulo: 'Ejercicios',
-        descripcion: 'Rutinas con cámara',
+        descripcion: 'Rutinas con cÃƒÆ’Ã‚Â¡mara',
         icono: Icons.fitness_center_rounded,
         color: AppPalette.blue,
         onTap: () => _abrir(ExercisesPage(usuarioId: _usuarioId)),
@@ -1188,7 +1146,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         onTap: () => _abrir(const RoutinePage()),
       ),
       _AccionRapida(
-        titulo: 'Estadísticas',
+        titulo: 'EstadÃƒÆ’Ã‚Â­sticas',
         descripcion: 'Tu progreso detallado',
         icono: Icons.bar_chart_rounded,
         color: AppPalette.navySoft,
@@ -1196,13 +1154,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ),
       _AccionRapida(
         titulo: 'Bienestar',
-        descripcion: 'Ánimo, logros y consejos',
+        descripcion: 'ÃƒÆ’Ã‚Ânimo, logros y consejos',
         icono: Icons.spa_rounded,
         color: const Color(0xFF16A34A),
         onTap: () => _abrir(WellnessPage(usuarioId: _usuarioId)),
       ),
       _AccionRapida(
-        titulo: 'Configuración',
+        titulo: 'ConfiguraciÃƒÆ’Ã‚Â³n',
         descripcion: 'Recordatorios y tema',
         icono: Icons.settings_rounded,
         color: AppPalette.muted,
@@ -1215,7 +1173,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ),
       if (_esLiderSst)
         _AccionRapida(
-          titulo: 'Líder SST',
+          titulo: 'LÃƒÆ’Ã‚Â­der SST',
           descripcion: 'Usuarios y recordatorios globales',
           icono: Icons.health_and_safety_rounded,
           color: const Color(0xFF0F766E),
@@ -1223,7 +1181,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
       if (_esAdmin)
         _AccionRapida(
-          titulo: 'Administración',
+          titulo: 'AdministraciÃƒÆ’Ã‚Â³n',
           descripcion: 'Gestiona usuarios y datos',
           icono: Icons.admin_panel_settings_rounded,
           color: const Color(0xFF7C3AED),
@@ -1364,7 +1322,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'Ideal para este momento del día',
+                      'Ideal para este momento del dÃƒÆ’Ã‚Â­a',
                       style: TextStyle(fontSize: 11.5, color: AppPalette.muted),
                     ),
                   ],
@@ -1379,7 +1337,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 18),
           const Text(
-            'Respiración consciente',
+            'RespiraciÃƒÆ’Ã‚Â³n consciente',
             style: TextStyle(
               fontSize: 21,
               fontWeight: FontWeight.w800,
@@ -1388,8 +1346,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 6),
           const Text(
-            'Inhala en 4 tiempos, mantén 2 y exhala en 6. '
-            'Una pausa breve para bajar el ritmo y recuperar la concentración.',
+            'Inhala en 4 tiempos, mantÃƒÆ’Ã‚Â©n 2 y exhala en 6. '
+            'Una pausa breve para bajar el ritmo y recuperar la concentraciÃƒÆ’Ã‚Â³n.',
             style: TextStyle(
               fontSize: 13,
               color: AppPalette.muted,
@@ -1405,7 +1363,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   icon: Icons.play_arrow_rounded,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   onPressed: () =>
-                      _abrirPausaGuiada(nombre: 'Respiración consciente'),
+                      _abrirPausaGuiada(nombre: 'RespiraciÃƒÆ’Ã‚Â³n consciente'),
                 ),
               ),
               const SizedBox(width: 10),
@@ -1444,7 +1402,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  '¿Cómo te sientes hoy?',
+                  'Ãƒâ€šÃ‚Â¿CÃƒÆ’Ã‚Â³mo te sientes hoy?',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
                 ),
               ),
@@ -1465,7 +1423,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           const SizedBox(height: 12),
           Text(
             seleccion == null
-                ? 'Registra tu ánimo y descubre tu evolución semanal.'
+                ? 'Registra tu ÃƒÆ’Ã‚Â¡nimo y descubre tu evoluciÃƒÆ’Ã‚Â³n semanal.'
                 : 'Hoy te sientes: ${seleccion.label}.',
             style: const TextStyle(
               fontSize: 12,
@@ -1533,7 +1491,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         children: [
           SectionHeader(
             title: 'Actividad reciente',
-            subtitle: 'Últimas pausas registradas',
+            subtitle: 'ÃƒÆ’Ã…Â¡ltimas pausas registradas',
             icon: Icons.history_rounded,
             trailing: TextButton(
               onPressed: () => _abrir(StatisticsPage(usuarioId: _usuarioId)),
@@ -1544,9 +1502,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           if (_actividad.isEmpty)
             const AppEmptyState(
               icon: Icons.history_toggle_off_rounded,
-              title: 'Aún no hay actividad',
+              title: 'AÃƒÆ’Ã‚Âºn no hay actividad',
               message:
-                  'Completa tu primera pausa guiada para ver tu historial aquí.',
+                  'Completa tu primera pausa guiada para ver tu historial aquÃƒÆ’Ã‚Â­.',
             )
           else
             for (var i = 0; i < _actividad.length; i++) ...[
@@ -1633,7 +1591,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Consejo del día',
+                  'Consejo del dÃƒÆ’Ã‚Â­a',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 15,
@@ -1660,12 +1618,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   String _consejoDelDia() {
     const consejos = [
       'Aplica la regla 20-20-20: cada 20 minutos mira 20 segundos algo a 6 metros de distancia.',
-      'Mantén la espalda apoyada y los pies en el suelo. Tu postura también descansa.',
-      'Bebe agua durante la jornada. La hidratación mejora tu concentración.',
-      'Sube y baja los hombros lentamente 5 veces para liberar la tensión del cuello.',
-      'Una pausa de 2 minutos cada hora puede mejorar tu productividad y tu ánimo.',
+      'MantÃƒÆ’Ã‚Â©n la espalda apoyada y los pies en el suelo. Tu postura tambiÃƒÆ’Ã‚Â©n descansa.',
+      'Bebe agua durante la jornada. La hidrataciÃƒÆ’Ã‚Â³n mejora tu concentraciÃƒÆ’Ã‚Â³n.',
+      'Sube y baja los hombros lentamente 5 veces para liberar la tensiÃƒÆ’Ã‚Â³n del cuello.',
+      'Una pausa de 2 minutos cada hora puede mejorar tu productividad y tu ÃƒÆ’Ã‚Â¡nimo.',
       'Parpadea con frecuencia frente a la pantalla para evitar la fatiga visual.',
-      'Camina unos pasos cada hora: activa la circulación y despeja la mente.',
+      'Camina unos pasos cada hora: activa la circulaciÃƒÆ’Ã‚Â³n y despeja la mente.',
     ];
     return consejos[DateTime.now().weekday % consejos.length];
   }
@@ -1688,10 +1646,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     const dias = [
       'lunes',
       'martes',
-      'miércoles',
+      'miÃƒÆ’Ã‚Â©rcoles',
       'jueves',
       'viernes',
-      'sábado',
+      'sÃƒÆ’Ã‚Â¡bado',
       'domingo',
     ];
     return '${dias[date.weekday - 1]} ${date.day} ${meses[date.month - 1]}';
@@ -1705,9 +1663,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final hora =
         '${fecha.hour.toString().padLeft(2, '0')}:${fecha.minute.toString().padLeft(2, '0')}';
 
-    if (diferencia == 0) return 'Hoy · $hora';
-    if (diferencia == 1) return 'Ayer · $hora';
-    if (diferencia < 7) return 'Hace $diferencia días · $hora';
+    if (diferencia == 0) return 'Hoy Ãƒâ€šÃ‚Â· $hora';
+    if (diferencia == 1) return 'Ayer Ãƒâ€šÃ‚Â· $hora';
+    if (diferencia < 7) return 'Hace $diferencia dÃƒÆ’Ã‚Â­as Ãƒâ€šÃ‚Â· $hora';
     return '${fecha.day}/${fecha.month}/${fecha.year}';
   }
 }
@@ -1854,7 +1812,7 @@ class _Sidebar extends StatelessWidget {
               _grupo('BIENESTAR'),
               _item(
                 Icons.bar_chart_rounded,
-                'Estadísticas',
+                'EstadÃƒÆ’Ã‚Â­sticas',
                 false,
                 onEstadisticas,
               ),
@@ -1862,10 +1820,10 @@ class _Sidebar extends StatelessWidget {
               _item(Icons.person_rounded, 'Mi perfil', false, onPerfil),
               if (esLiderSst) ...[
                 const SizedBox(height: 14),
-                _grupo('GESTIÓN SST'),
+                _grupo('GESTIÃƒÆ’Ã¢â‚¬Å“N SST'),
                 _item(
                   Icons.health_and_safety_rounded,
-                  'Panel líder SST',
+                  'Panel lÃƒÆ’Ã‚Â­der SST',
                   false,
                   onLiderSst,
                   destacado: true,
@@ -1873,7 +1831,7 @@ class _Sidebar extends StatelessWidget {
               ],
               if (esAdmin) ...[
                 const SizedBox(height: 14),
-                _grupo('ADMINISTRACIÓN'),
+                _grupo('ADMINISTRACIÃƒÆ’Ã¢â‚¬Å“N'),
                 _item(
                   Icons.admin_panel_settings_rounded,
                   'Panel administrador',
@@ -1886,7 +1844,7 @@ class _Sidebar extends StatelessWidget {
               _grupo('SISTEMA'),
               _item(
                 Icons.settings_rounded,
-                'Configuración',
+                'ConfiguraciÃƒÆ’Ã‚Â³n',
                 false,
                 onConfiguracion,
               ),
@@ -1908,7 +1866,7 @@ class _Sidebar extends StatelessWidget {
                     size: 21,
                   ),
                   title: const Text(
-                    'Cerrar sesión',
+                    'Cerrar sesiÃƒÆ’Ã‚Â³n',
                     style: TextStyle(
                       color: Color(0xFFFFB4B4),
                       fontWeight: FontWeight.w600,
@@ -1945,7 +1903,7 @@ class _Sidebar extends StatelessWidget {
 
   Widget _perfil(UserModel? usuario) {
     final nombre = usuario?.nombre ?? 'Invitado';
-    final correo = usuario?.correo ?? 'Sin sesión';
+    final correo = usuario?.correo ?? 'Sin sesiÃƒÆ’Ã‚Â³n';
     final rol = usuario?.rolEtiqueta ?? 'Usuario';
     final rolEspecial =
         (usuario?.esAdmin ?? false) || (usuario?.esLiderSst ?? false);
@@ -2078,3 +2036,4 @@ class _Sidebar extends StatelessWidget {
     );
   }
 }
+

@@ -27,6 +27,10 @@ public final class PlanSemanalResolver {
         return LocalDate.now(ZONA_BOGOTA);
     }
 
+    public static LocalDateTime ahoraBogota() {
+        return LocalDateTime.now(ZONA_BOGOTA);
+    }
+
     public static LocalDate fechaBogota(Instant instante) {
         return instante == null ? null : instante.atZone(ZONA_BOGOTA).toLocalDate();
     }
@@ -48,13 +52,6 @@ public final class PlanSemanalResolver {
 
     /**
      * Devuelve la versión del plan vigente para {@code fecha}.
-     *
-     * <ul>
-     *   <li>Una versión solo aplica si fue guardada antes o el mismo día.</li>
-     *   <li>Una versión SEMANAL solo aplica desde el lunes de su semana.</li>
-     *   <li>Si no hay una versión nueva, la última SEMANAL sigue aplicando.</li>
-     *   <li>Ante empate gana la versión guardada más recientemente (id mayor).</li>
-     * </ul>
      */
     public static PlanSemanal planParaFecha(List<PlanSemanal> planes, LocalDate fecha) {
         if (planes == null || planes.isEmpty() || fecha == null) {
@@ -81,8 +78,6 @@ public final class PlanSemanalResolver {
                 if (plan.getSemanaInicio() == null) {
                     continue;
                 }
-                // Un plan semanal creado para una semana futura no debe
-                // afectar los días anteriores al lunes de esa semana.
                 if (plan.getSemanaInicio().isAfter(fecha)) {
                     continue;
                 }

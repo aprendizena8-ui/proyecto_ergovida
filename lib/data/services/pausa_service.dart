@@ -1,5 +1,13 @@
-import '../../core/constants/activity_types.dart';
+﻿import '../../core/constants/activity_types.dart';
 import 'api_client.dart';
+
+class ResultadoRegistroPausa {
+  final bool ok;
+  final bool cuentaSst;
+  final bool practicaLibre;
+  const ResultadoRegistroPausa({required this.ok, required this.cuentaSst, required this.practicaLibre});
+  const ResultadoRegistroPausa.error() : ok = false, cuentaSst = false, practicaLibre = false;
+}
 
 class PausaService {
   // GET: Todas las pausas
@@ -25,24 +33,31 @@ class PausaService {
   }
 
   // POST: Registrar pausa
-  Future<bool> registrarPausa({
+  Future<ResultadoRegistroPausa> registrarPausa({
     required int usuarioId,
     int? ejercicioId,
     required bool completada,
     String tipo = ActivityTypes.detectedExercise,
   }) async {
     try {
-      await ApiClient.post('/pausas-realizadas', {
+      final data = await ApiClient.post('/pausas-realizadas', {
         'usuarioId': usuarioId,
         // Las rutinas no tienen ejercicio de catálogo; el backend normaliza 0.
         'ejercicioId': ejercicioId ?? 0,
         'completada': completada,
         'tipo': ActivityTypes.normalize(tipo),
       });
-      return true;
+      final map = data is Map ? Map<String, dynamic>.from(data) : const <String, dynamic>{};
+      final cuentaSst = map['cuentaSst'] == true;
+      final esDetectado = ActivityTypes.normalize(tipo) == ActivityTypes.detectedExercise;
+      return ResultadoRegistroPausa(
+        ok: true,
+        cuentaSst: cuentaSst,
+        practicaLibre: completada && esDetectado && !cuentaSst,
+      );
     } catch (e) {
       print('Error al registrar pausa: $e');
-      return false;
+      return const ResultadoRegistroPausa.error();
     }
   }
 }

@@ -5,8 +5,9 @@ import java.util.List;
 /**
  * Meta y progreso de un día concreto para un usuario.
  *
- * El backend calcula {@code realizado} con la misma regla que usa la líder:
- * solo ejercicios detectados, confirmados y del día en zona America/Bogota.
+ * El backend calcula realizado/cumplido con su propia hora (America/Bogota).
+ * Una franja cuenta para SST solo cuando el ejercicio detectado se completó
+ * dentro de [hora, hora + duracionMinutos).
  */
 public record PlanDiaDTO(
         String fecha,
@@ -19,14 +20,30 @@ public record PlanDiaDTO(
         int realizadoTotal,
         boolean completo,
         long rutinasAdicionalesHoy,
-        List<EjercicioDiaDTO> ejercicios) {
+        List<EjercicioDiaDTO> ejercicios,
+        List<FranjaDiaDTO> franjas) {
+
+    public record FranjaDiaDTO(
+            String hora,
+            int duracionMinutos,
+            String estado,
+            int segundosRestantes,
+            boolean activa,
+            boolean vencida,
+            int metaTotal,
+            int realizadoTotal,
+            List<EjercicioDiaDTO> ejercicios) {
+    }
 
     public record EjercicioDiaDTO(
+            Long planEjercicioId,
             Long ejercicioId,
             String nombre,
             String descripcion,
             Integer duracion,
             String categoria,
+            String hora,
+            int duracionMinutos,
             int cantidad,
             int realizado,
             boolean cumplido) {

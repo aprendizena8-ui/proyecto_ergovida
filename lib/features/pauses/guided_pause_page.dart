@@ -240,6 +240,8 @@ class _GuidedPausePageState extends State<GuidedPausePage>
     });
   }
 
+  String? _mensajeRegistro;
+
   Future<void> _finalizar() async {
     final ejercicio = _seleccionado;
     if (ejercicio == null) return;
@@ -250,7 +252,7 @@ class _GuidedPausePageState extends State<GuidedPausePage>
       // Si se eligió un ejercicio del catálogo es detección; si la sesión viene
       // de una rutina o de una pausa libre, se guarda como adicional.
       final esDetectado = ejercicio.id > 0;
-      await _pausaService.registrarPausa(
+      final resultado = await _pausaService.registrarPausa(
         usuarioId: widget.usuarioId,
         ejercicioId: esDetectado ? ejercicio.id : null,
         completada: true,
@@ -262,12 +264,18 @@ class _GuidedPausePageState extends State<GuidedPausePage>
         minutes: _minutosSesion,
         userId: widget.usuarioId,
       );
+      _mensajeRegistro = !resultado.ok
+          ? 'No se pudo registrar la pausa. Revisa tu conexión.'
+          : (resultado.practicaLibre
+              ? 'Práctica libre registrada: no cuenta para SST. Sí cuenta para tus logros y estadísticas personales.'
+              : (resultado.cuentaSst
+                  ? 'Ejercicio registrado y contado para la meta SST de esta franja.'
+                  : 'Actividad registrada en tus estadísticas personales.'));
     }
 
     if (!mounted) return;
     setState(() => _registrando = false);
   }
-
   String get _tiempoTexto {
     final minutos = _restantes ~/ 60;
     final segundos = _restantes % 60;

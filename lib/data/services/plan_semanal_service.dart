@@ -1,89 +1,78 @@
 import '../models/plan_semanal_model.dart';
 import 'api_client.dart';
 
-/// Acceso al planificador semanal global.
-///
-/// La app nunca escribe directamente en Supabase: todo pasa por el backend,
-/// que valida el rol Líder SST y las reglas de conteo.
 class PlanSemanalService {
-  String? ultimoError;
-
-  String _fecha(DateTime fecha) {
-    final mes = fecha.month.toString().padLeft(2, '0');
-    final dia = fecha.day.toString().padLeft(2, '0');
-    return '${fecha.year}-$mes-$dia';
-  }
-
-  String _detalleError(Object error) {
-    final texto = error.toString().replaceAll('Exception: ', '').trim();
-    return texto.isEmpty ? 'No se pudo conectar con el backend.' : texto;
-  }
-
-  Future<PlanDia> obtenerPlanDia({
-    DateTime? fecha,
-    int? usuarioId,
-  }) async {
-    final consulta = fecha == null ? '' : '?fecha=${_fecha(fecha)}';
-    final endpoint = usuarioId == null
-        ? '/plan-semanal/actual$consulta'
-        : '/plan-semanal/usuario/$usuarioId$consulta';
+  Future<PlanDia> miMetaHoy() async {
     try {
-      final data = await ApiClient.get(endpoint);
-      ultimoError = null;
-      if (data is Map) {
-        return PlanDia.fromJson(Map<String, dynamic>.from(data));
-      }
-      return PlanDia.vacio();
-    } catch (error) {
-      ultimoError = _detalleError(error);
-      return PlanDia.vacio();
-    }
+      final data = await ApiClient.get('/plan-semanal/mi-dia');
+      if (data is Map<String, dynamic>) return PlanDia.fromJson(data);
+      if (data is Map) return PlanDia.fromJson(Map<String, dynamic>.from(data));
+    } catch (_) {}
+    final hoy = DateTime.now();
+    return PlanDia.vacio(
+      '${hoy.year}-${hoy.month.toString().padLeft(2, '0')}-${hoy.day.toString().padLeft(2, '0')}',
+      hoy.weekday,
+    );
   }
 
-  Future<PlanSemanalEditor> obtenerPlanParaEditar({DateTime? fecha}) async {
-    final consulta = fecha == null ? '' : '?fecha=${_fecha(fecha)}';
+  Future<List<PlanDia>> miSemana() async {
     try {
-      final data = await ApiClient.get('/plan-semanal/editor$consulta');
-      ultimoError = null;
-      if (data is Map) {
-        return PlanSemanalEditor.fromJson(Map<String, dynamic>.from(data));
+      final data = await ApiClient.get('/plan-semanal/mi-semana');
+      if (data is List) {
+        return data.whereType<Map>().map((e) => PlanDia.fromJson(Map<String, dynamic>.from(e))).toList();
       }
-      return PlanSemanalEditor.vacio();
-    } catch (error) {
-      ultimoError = _detalleError(error);
-      return PlanSemanalEditor.vacio();
-    }
+    } catch (_) {}
+    return const [];
   }
 
-  Future<PlanSemanalEditor?> guardarPlan({
+  /// Solo líder SST.
+  Future<List<PlanDia>> semanaUsuario(int usuarioId) async {
+    try {
+      final data = await ApiClient.get('/plan-semanal/usuario?usuarioId=$usuarioId');
+      if (data is List) {
+        return data.whereType<Map>().map((e) => PlanDia.fromJson(Map<String, dynamic>.from(e))).toList();
+      }
+    } catch (_) {}
+    return const [];
+  }
+
+  /// Obtiene el plan para el editor (FIJO por defecto, o SEMANAL por fecha).
+  Future<PlanSemanal> obtener({DateTime? fecha}) async {
+    try {
+      final query = fecha == null
+          ? ''
+          : '?fecha=${fecha.year}-${fecha.month.toString().padLeft(2, '0')}-${fecha.day.toString().padLeft(2, '0')}';
+      final data = await ApiClient.get('/plan-semanal$query');
+      if (data is Map<String, dynamic>) return PlanSemanal.fromJson(data);
+      if (data is Map) return PlanSemanal.fromJson(Map<String, dynamic>.from(data));
+    } catch (_) {}
+    return const PlanSemanal(planId: null, modo: null, semanaInicio: null, vigenteDesde: null, dias: []);
+  }
+
+  /// Guarda plan. [dias] mapa diaSemana -> lista de ejercicios (con hora).
+  Future<PlanSemanal> guardar({
     required String modo,
     DateTime? semanaInicio,
     required Map<int, List<EjercicioPlanSemanal>> dias,
   }) async {
-    final cuerpo = <String, dynamic>{
+    final body = <String, dynamic>{
       'modo': modo,
-      if (modo == 'SEMANAL' && semanaInicio != null)
-        'semanaInicio': _fecha(semanaInicio),
-      'dias': List.generate(7, (indice) {
-        final dia = indice + 1;
-        final ejercicios = dias[dia] ?? const <EjercicioPlanSemanal>[];
-        return {
-          'diaSemana': dia,
-          'ejercicios': ejercicios.map((item) => item.toJson()).toList(),
-        };
-      }),
+      if (semanaInicio != null)
+        'semanaInicio':
+            '${semanaInicio.year}-${semanaInicio.month.toString().padLeft(2, '0')}-${semanaInicio.day.toString().padLeft(2, '0')}',
+      'dias': [
+        for (var dia = 1; dia <= 7; dia++)
+          {
+            'diaSemana': dia,
+            'ejercicios': (dias[dia] ?? const [])
+                .map((e) => e.toJson())
+                .toList(),
+          },
+      ],
     };
-
-    try {
-      final data = await ApiClient.post('/plan-semanal', cuerpo);
-      ultimoError = null;
-      if (data is Map) {
-        return PlanSemanalEditor.fromJson(Map<String, dynamic>.from(data));
-      }
-      return null;
-    } catch (error) {
-      ultimoError = _detalleError(error);
-      return null;
-    }
+    final data = await ApiClient.post('/plan-semanal', body);
+    if (data is Map<String, dynamic>) return PlanSemanal.fromJson(data);
+    if (data is Map) return PlanSemanal.fromJson(Map<String, dynamic>.from(data));
+    return const PlanSemanal(planId: null, modo: null, semanaInicio: null, vigenteDesde: null, dias: []);
   }
 }

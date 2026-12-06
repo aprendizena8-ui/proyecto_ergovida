@@ -14,9 +14,13 @@ public record PlanSemanalDTO(
     }
 
     public record EjercicioDTO(
+            Long planEjercicioId,
             Long ejercicioId,
             String nombre,
             Integer cantidad,
-            Integer orden) {
+            Integer orden,
+            String hora,
+            Integer duracionMinutos,
+            Long recordatorioGlobalId) {
     }
 }

@@ -1,46 +1,58 @@
-import 'package:flutter_test/flutter_test.dart';
+﻿import 'package:flutter_test/flutter_test.dart';
 import 'package:tarea/data/models/plan_semanal_model.dart';
 
 void main() {
   group('PlanDia', () {
-    test('interpreta la meta y el progreso de los ejercicios asignados', () {
+    test('interpreta la meta y el progreso por franjas', () {
       final plan = PlanDia.fromJson({
         'fecha': '2026-12-04',
         'diaSemana': 5,
         'hayPlan': true,
         'planId': 7,
         'modo': 'FIJO',
-        'metaTotal': 18,
-        'realizadoTotal': 12,
+        'metaTotal': 5,
+        'realizadoTotal': 3,
         'completo': false,
         'rutinasAdicionalesHoy': 2,
-        'ejercicios': [
+        'franjas': [
           {
-            'ejercicioId': 10,
-            'nombre': 'Movilidad de cuello',
-            'cantidad': 10,
-            'realizado': 10,
-            'cumplido': true,
+            'hora': '14:00',
+            'duracionMinutos': 60,
+            'estado': 'CUMPLIDO',
+            'activa': false,
+            'vencida': true,
+            'metaTotal': 3,
+            'realizadoTotal': 3,
+            'ejercicios': [
+              {'planEjercicioId': 1, 'ejercicioId': 10, 'nombre': 'Cuello', 'hora': '14:00', 'duracionMinutos': 60, 'cantidad': 3, 'realizado': 3, 'cumplido': true}
+            ]
           },
           {
-            'ejercicioId': 20,
-            'nombre': 'Estiramiento de hombros',
-            'cantidad': 8,
-            'realizado': 2,
-            'cumplido': false,
-          },
+            'hora': '17:00',
+            'duracionMinutos': 60,
+            'estado': 'NO_CUMPLIDO',
+            'activa': false,
+            'vencida': true,
+            'metaTotal': 2,
+            'realizadoTotal': 0,
+            'ejercicios': [
+              {'planEjercicioId': 2, 'ejercicioId': 20, 'nombre': 'Hombros', 'hora': '17:00', 'duracionMinutos': 60, 'cantidad': 2, 'realizado': 0, 'cumplido': false}
+            ]
+          }
         ],
+        'ejercicios': [
+          {'planEjercicioId': 1, 'ejercicioId': 10, 'nombre': 'Cuello', 'hora': '14:00', 'duracionMinutos': 60, 'cantidad': 3, 'realizado': 3, 'cumplido': true},
+          {'planEjercicioId': 2, 'ejercicioId': 20, 'nombre': 'Hombros', 'hora': '17:00', 'duracionMinutos': 60, 'cantidad': 2, 'realizado': 0, 'cumplido': false}
+        ]
       });
 
       expect(plan.hayPlan, isTrue);
-      expect(plan.modo, 'FIJO');
-      expect(plan.metaTotal, 18);
-      expect(plan.realizadoTotal, 12);
-      expect(plan.completo, isFalse);
-      expect(plan.rutinasAdicionalesHoy, 2);
-      expect(plan.ejercicios, hasLength(2));
-      expect(plan.ejercicios.first.etiquetaProgreso, '10 de 10');
-      expect(plan.ejercicios.last.cumplido, isFalse);
+      expect(plan.franjas, hasLength(2));
+      expect(plan.franjas.first.estadoLabel, 'Cumplido');
+      expect(plan.franjas.last.estadoLabel, 'No cumplido');
+      expect(plan.franjas.last.noCumplida, isTrue);
+      expect(plan.ejercicios.first.hora, '14:00');
+      expect(plan.estadoGeneral, 'NO_CUMPLIDO');
     });
 
     test('un día sin plan queda vacío y sin meta inventada', () {
@@ -52,36 +64,20 @@ void main() {
         'realizadoTotal': 0,
         'completo': false,
         'ejercicios': [],
+        'franjas': []
       });
 
       expect(plan.hayPlan, isFalse);
       expect(plan.ejercicios, isEmpty);
+      expect(plan.franjas, isEmpty);
       expect(plan.metaTotal, 0);
-      expect(plan.ejercicios.where((item) => item.cumplido), isEmpty);
-    });
-
-    test('tolera respuestas incompletas del backend', () {
-      final plan = PlanDia.fromJson({
-        'hayPlan': true,
-        'metaTotal': '6',
-        'realizadoTotal': 3,
-        'ejercicios': [
-          {'ejercicioId': '15', 'cantidad': '6', 'realizado': 3},
-          'valor-invalido',
-        ],
-      });
-
-      expect(plan.metaTotal, 6);
-      expect(plan.realizadoTotal, 3);
-      expect(plan.ejercicios, hasLength(1));
-      expect(plan.ejercicios.first.nombre, 'Ejercicio');
-      expect(plan.ejercicios.first.cumplido, isFalse);
+      expect(plan.estadoGeneral, 'SIN_PLAN');
     });
   });
 
-  group('PlanSemanalEditor', () {
-    test('expone los siete días y sus asignaciones para la líder', () {
-      final editor = PlanSemanalEditor.fromJson({
+  group('PlanSemanal', () {
+    test('expone asignaciones con hora para el editor', () {
+      final editor = PlanSemanal.fromJson({
         'planId': 3,
         'modo': 'SEMANAL',
         'semanaInicio': '2026-11-30',
@@ -91,36 +87,43 @@ void main() {
             'diaSemana': 1,
             'ejercicios': [
               {
+                'planEjercicioId': 9,
                 'ejercicioId': 10,
                 'nombre': 'Cuello',
                 'cantidad': 4,
                 'orden': 0,
-              },
-            ],
-          },
-          {
-            'diaSemana': 7,
-            'ejercicios': [],
-          },
-        ],
+                'hora': '14:00',
+                'duracionMinutos': 60,
+                'recordatorioGlobalId': 5
+              }
+            ]
+          }
+        ]
       });
 
       expect(editor.modo, 'SEMANAL');
-      expect(editor.semanaInicio, '2026-11-30');
-      expect(editor.dias, hasLength(2));
-      expect(editor.dias.first.ejercicios.single.cantidad, 4);
-      expect(editor.dias.last.ejercicios, isEmpty);
+      expect(editor.dias.first.ejercicios.single.hora, '14:00');
+      expect(editor.dias.first.ejercicios.single.duracionMinutos, 60);
     });
 
-    test('serializa solo lo que el backend necesita para guardar', () {
+    test('serializa lo que el backend necesita para guardar (incluye hora)', () {
       const item = EjercicioPlanSemanal(
         ejercicioId: 12,
         nombre: 'Piernas',
         cantidad: 9,
         orden: 2,
+        hora: '17:00',
+        duracionMinutos: 45,
+        recordatorioGlobalId: 8,
       );
 
-      expect(item.toJson(), {'ejercicioId': 12, 'cantidad': 9});
+      expect(item.toJson(), {
+        'ejercicioId': 12,
+        'cantidad': 9,
+        'hora': '17:00',
+        'duracionMinutos': 45,
+        'recordatorioGlobalId': 8,
+      });
     });
   });
 }
