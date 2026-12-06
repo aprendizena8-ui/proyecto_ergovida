@@ -21,7 +21,7 @@ class ExerciseCameraPage extends StatefulWidget {
   final String nombre;
   final String duracion;
   final IconData icono;
-  final ExerciseKind? kind;
+  final ExerciseKind kind;
   final int usuarioId;
   final int ejercicioId;
 
@@ -42,9 +42,9 @@ class ExerciseCameraPage extends StatefulWidget {
 class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
   final EjercicioService _ejercicioService = EjercicioService();
 
-  CameraController? _cameraController;
-  CameraDescription? _cameraDescription;
-  PoseDetector? _poseDetector;
+  CameraController _cameraController;
+  CameraDescription _cameraDescription;
+  PoseDetector _poseDetector;
   bool _isCameraReady = false;
   bool _isDetecting = false;
 
@@ -59,15 +59,15 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
   double _progress = 0;
 
   final Map<PoseLandmarkType, BodyPoint> _pts = {};
-  Size? _imageSize;
+  Size _imageSize;
   bool _personVisible = false;
   int _poseHits = 0;
   int _poseMisses = 0;
-  Offset? _trackedCenter;
-  DateTime? _lastFrame;
+  Offset _trackedCenter;
+  DateTime _lastFrame;
   double _clock = 0;
 
-  Timer? _timer;
+  Timer _timer;
   late final ExerciseKind _kind;
   late final int _totalSeconds;
   int _remainingSeconds = 0;
@@ -85,7 +85,7 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
 
   // Hombros
   final List<double> _calib = [];
-  double? _baseH;
+  double _baseH;
   double _calibStartClock = 0;
   bool _shrugUp = false;
   double _shrugHold = 0;
@@ -114,11 +114,11 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
 
   // Inclinación lateral de tronco
   final List<double> _trunkCalib = [];
-  double? _baseTrunkAngle;
+  double _baseTrunkAngle;
 
   // Rotación de cuello
   final List<double> _neckTurnCalib = [];
-  double? _baseNeckTurn;
+  double _baseNeckTurn;
   int _neckTurnSide = 0;
   int _lastNeckTurnSide = 0;
   double _neckTurnHold = 0;
@@ -126,7 +126,7 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
 
   // Flexión y extensión de cuello
   final List<double> _nodCalib = [];
-  double? _baseNod;
+  double _baseNod;
   int _nodState = 0; // 1 = barbilla abajo, 2 = mirada arriba
   double _nodHold = 0;
   bool _nodNeedCenter = false;
@@ -161,7 +161,7 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
 
   // Encogimiento alterno de hombros
   final List<double> _altShrugCalib = [];
-  double? _baseAltShrug;
+  double _baseAltShrug;
   int _altShrugSide = 0;
   int _lastAltShrugSide = 0;
   double _altShrugHold = 0;
@@ -180,11 +180,11 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
   double _tapHold = 0;
   bool _tapNeedRelease = false;
 
-  DateTime? _lastDetection;
+  DateTime _lastDetection;
   // Más muestras cuando el ejercicio está activo; menos en espera para ahorrar
   // CPU. El guard de [_isDetecting] evita acumular frames sin procesar.
   Duration get _detectionInterval => _isRunning
-      ? const Duration(milliseconds: 45) // hasta ~20 FPS corriendo
+       const Duration(milliseconds: 45) // hasta ~20 FPS corriendo
       : const Duration(milliseconds: 90); // ~11 FPS en espera
 
   // En Windows la vista previa va en espejo, pero los frames del stream no.
@@ -201,9 +201,9 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
   void initState() {
     super.initState();
     _mirrorOverlay = Platform.isWindows;
-    _kind = widget.kind ?? kindFor(widget.nombre);
+    _kind = widget.kind  kindFor(widget.nombre);
     final minutos =
-        int.tryParse(widget.duracion.split(RegExp(r'\s+')).first) ?? 4;
+        int.tryParse(widget.duracion.split(RegExp(r'\s+')).first)  4;
     // Ningún ejercicio dura menos de 4 minutos: los tiempos sembrados
     // originalmente eran demasiado cortos para completar el movimiento.
     _totalSeconds = minutos.clamp(4, 30) * 60;
@@ -243,7 +243,7 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
         enableAudio: false,
         // En Windows usar bgra8888 (default). En Android usar yuv420
         imageFormatGroup: Platform.isWindows
-            ? ImageFormatGroup.bgra8888
+             ImageFormatGroup.bgra8888
             : ImageFormatGroup.yuv420,
       );
 
@@ -334,9 +334,9 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
 
       final now = DateTime.now();
       final raw = _lastFrame == null
-          ? 0.0
+           0.0
           : now.difference(_lastFrame!).inMilliseconds / 1000.0;
-      final dt = raw > 0.3 ? 0.3 : raw;
+      final dt = raw > 0.3  0.3 : raw;
       _lastFrame = now;
 
       // Un frame aislado sin persona no debe borrar el esqueleto: el modelo
@@ -414,7 +414,7 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
 
   /// Rotación necesaria para que el modelo vea el frame derecho en móvil.
   /// En escritorio los frames ya vienen derechos y no se rota nada.
-  CameraFrameRotation? _rotationForImage(CameraImage image) {
+  CameraFrameRotation _rotationForImage(CameraImage image) {
     if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
       return null;
     }
@@ -527,7 +527,7 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
       Offset(p.x * _ar, p.y); // unidades de "alto de imagen"
   double _dist(BodyPoint a, BodyPoint b) => (_u(a) - _u(b)).distance;
 
-  BodyPoint? _p(PoseLandmarkType t) {
+  BodyPoint _p(PoseLandmarkType t) {
     final p = _pts[t];
     if (p == null || p.v < minVis) return null;
     return p;
@@ -540,7 +540,7 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
 
   /// Línea de la cabeza para medir inclinación. Preferimos orejas; si una
   /// queda oculta al girar la cabeza, usamos los ojos.
-  List<BodyPoint>? _headLine() {
+  List<BodyPoint> _headLine() {
     final le = _p(PoseLandmarkType.leftEar);
     final re = _p(PoseLandmarkType.rightEar);
     if (le != null && re != null) return [le, re];
@@ -553,7 +553,7 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
   }
 
   /// Punto estable de la cabeza para medir el encogimiento de hombros.
-  BodyPoint? _headAnchor() {
+  BodyPoint _headAnchor() {
     final le = _p(PoseLandmarkType.leftEar);
     final re = _p(PoseLandmarkType.rightEar);
     if (le != null && re != null) {
@@ -695,8 +695,8 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
     if (!_isRunning) {
       // Antes de iniciar: feedback suave (no cambia con cada micro-movimiento)
       _setFeedback(
-        ok ? 'Te veo bien. Presiona Iniciar para comenzar' : _positionHint,
-        ok ? Colors.green : Colors.orange,
+        ok  'Te veo bien. Presiona Iniciar para comenzar' : _positionHint,
+        ok  Colors.green : Colors.orange,
       );
       _framesOutOfPosition = 0;
       return;
@@ -784,8 +784,8 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
     final head = _headLine();
     if (head == null) return;
 
-    final a = head[0].x <= head[1].x ? head[0] : head[1];
-    final b = head[0].x <= head[1].x ? head[1] : head[0];
+    final a = head[0].x <= head[1].x  head[0] : head[1];
+    final b = head[0].x <= head[1].x  head[1] : head[0];
     final ua = _u(a);
     final ub = _u(b);
 
@@ -966,16 +966,16 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
       }
       _setFeedback(
         active
-            ? '✅ ¡Muy bien! Sigue haciendo círculos con los hombros'
+             '✅ ¡Muy bien! Sigue haciendo círculos con los hombros'
             : 'Haz círculos grandes con los hombros, hacia adelante y hacia atrás',
-        active ? Colors.green : Colors.orange,
+        active  Colors.green : Colors.orange,
       );
     }
   }
 
   /// Dirección media de la mano usando los tres puntos base de los dedos.
   /// Es más estable que depender solo del índice, que suele perder visibilidad.
-  Offset? _handTip(
+  Offset _handTip(
     PoseLandmarkType index,
     PoseLandmarkType pinky,
     PoseLandmarkType thumb,
@@ -1135,7 +1135,7 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
   }
 
   // ---------- Flexión de codos ----------
-  double? _elbowAngle(
+  double _elbowAngle(
     PoseLandmarkType shoulder,
     PoseLandmarkType elbow,
     PoseLandmarkType wrist,
@@ -1278,8 +1278,8 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
     final rs = _p(PoseLandmarkType.rightShoulder);
     if (ls == null || rs == null) return;
 
-    final a = ls.x <= rs.x ? ls : rs;
-    final b = ls.x <= rs.x ? rs : ls;
+    final a = ls.x <= rs.x  ls : rs;
+    final b = ls.x <= rs.x  rs : ls;
     final ua = _u(a);
     final ub = _u(b);
     final angle = math.atan2(ub.dy - ua.dy, ub.dx - ua.dx) * 180 / math.pi;
@@ -1465,9 +1465,9 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
     final rEye = _p(PoseLandmarkType.rightEye);
 
     final headY = le != null && re != null
-        ? (le.y + re.y) / 2
+         (le.y + re.y) / 2
         : lEye != null && rEye != null
-        ? (lEye.y + rEye.y) / 2
+         (lEye.y + rEye.y) / 2
         : null;
     if (nose == null || headY == null) return;
 
@@ -1519,7 +1519,7 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
       return;
     }
 
-    final state = down ? 1 : 2;
+    final state = down  1 : 2;
     if (_nodState != state) {
       _nodState = state;
       _nodHold = 0;
@@ -1542,7 +1542,7 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
       final left = (nodHoldSec - _nodHold).ceil();
       _setFeedback(
         state == 1
-            ? '✅ Barbilla al pecho. Mantén $left s'
+             '✅ Barbilla al pecho. Mantén $left s'
             : '✅ Mirada al techo. Mantén $left s',
         Colors.green,
       );
@@ -1598,9 +1598,9 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
 
     _setFeedback(
       active
-          ? '✅ ¡Muy bien! Sigue dibujando círculos con los brazos'
+           '✅ ¡Muy bien! Sigue dibujando círculos con los brazos'
           : 'Dibuja círculos amplios con ambas manos',
-      active ? Colors.green : Colors.orange,
+      active  Colors.green : Colors.orange,
     );
   }
 
@@ -1812,9 +1812,9 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
         _dist(rw, ls) <= sw * crossReach &&
         (rw.y - shY).abs() <= sw * crossHeightTol;
     final side = leftAcross && !rightAcross
-        ? 1
+         1
         : rightAcross && !leftAcross
-        ? -1
+         -1
         : 0;
 
     _progressLabel = 'Lados completados: $_reps / $crossTargetSides';
@@ -1998,9 +1998,9 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
     }
 
     final side = rel <= -altShrugDelta
-        ? 1
+         1
         : rel >= altShrugDelta
-        ? -1
+         -1
         : 0;
 
     if (side == 0) {
@@ -2042,7 +2042,7 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
   }
 
   // ---------- Apertura de dedos ----------
-  double? _handSpread(
+  double _handSpread(
     PoseLandmarkType wrist,
     PoseLandmarkType index,
     PoseLandmarkType pinky,
@@ -2081,7 +2081,7 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
       return;
     }
 
-    final spread = values.reduce((a, b) => a > b ? a : b);
+    final spread = values.reduce((a, b) => a > b  a : b);
     if (!_handsOpen) {
       if (spread >= fingerOpenRatio) {
         _handsOpen = true;
@@ -2173,9 +2173,9 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
 
     _setFeedback(
       active
-          ? '✅ ¡Muy bien! Sigue dibujando círculos con los antebrazos'
+           '✅ ¡Muy bien! Sigue dibujando círculos con los antebrazos'
           : 'Dibuja círculos con las manos sin mover los codos',
-      active ? Colors.green : Colors.orange,
+      active  Colors.green : Colors.orange,
     );
   }
 
@@ -2195,9 +2195,9 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
     final rightTap =
         _dist(rw, ls) <= sw * tapReach && (rw.y - shY).abs() <= sw * 0.5;
     final side = leftTap && !rightTap
-        ? 1
+         1
         : rightTap && !leftTap
-        ? -1
+         -1
         : 0;
     final released =
         _dist(lw, rs) >= sw * tapRelease && _dist(rw, ls) >= sw * tapRelease;
@@ -2403,7 +2403,7 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
         return 'Lados completados: $_reps de $neckTargetSides.';
       case ExerciseKind.shoulders:
         return _circlesPhase
-            ? 'Encogimientos completos y ${_motionSeconds.floor()} s de círculos.'
+             'Encogimientos completos y ${_motionSeconds.floor()} s de círculos.'
             : 'Encogimientos: $_reps de $shrugTarget.';
       case ExerciseKind.wrists:
         return 'Movimiento detectado: ${_motionSeconds.floor()} s de ${wristTargetSec.toInt()} s.';
@@ -2471,7 +2471,7 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
     // Solo los movimientos con detección confirmada cuentan para SST.
     // Los ejercicios visuales/genericos se guardan como actividad adicional.
     final tipo = _showsAvatar
-        ? ActivityTypes.detectedExercise
+         ActivityTypes.detectedExercise
         : ActivityTypes.additionalRoutine;
 
     final guardado = await _ejercicioService
@@ -2483,7 +2483,7 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
         )
         .timeout(const Duration(seconds: 5), onTimeout: () => null);
 
-    String? mensaje;
+    String mensaje;
     if (guardado == null) {
       debugPrint('No se pudo guardar la pausa en el backend');
       mensaje = 'No se pudo registrar en el servidor. Revisa tu conexión.';
@@ -2505,7 +2505,7 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
           content: Text(mensaje),
           behavior: SnackBarBehavior.floating,
           backgroundColor: mensaje.contains('no cuenta para SST')
-              ? const Color(0xFF9A3412)
+               const Color(0xFF9A3412)
               : const Color(0xFF15803D),
         ),
       );
@@ -2525,14 +2525,14 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
     setState(() {
       _isRunning = false;
       _finished = true;
-      _feedbackColor = completada ? Colors.green : Colors.orange;
+      _feedbackColor = completada  Colors.green : Colors.orange;
 
       if (timeUp) {
         _feedback = '¡Tiempo terminado! ${_summary()}';
       } else {
-        _progress = completada ? 1.0 : _progress;
+        _progress = completada  1.0 : _progress;
         _feedback = completada
-            ? '🎉 ¡Ejercicio completado! Excelente trabajo'
+             '🎉 ¡Ejercicio completado! Excelente trabajo'
             : 'Ejercicio detenido: ${_summary()}';
       }
     });
@@ -2575,10 +2575,10 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: active ? 0.55 : 0.35),
+            color: Colors.black.withValues(alpha: active  0.55 : 0.35),
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: Colors.white.withValues(alpha: active ? 0.40 : 0.18),
+              color: Colors.white.withValues(alpha: active  0.40 : 0.18),
             ),
           ),
           child: Row(
@@ -2587,13 +2587,13 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
               Icon(
                 icon,
                 size: 14,
-                color: active ? Colors.tealAccent : Colors.white70,
+                color: active  Colors.tealAccent : Colors.white70,
               ),
               const SizedBox(width: 5),
               Text(
                 label,
                 style: TextStyle(
-                  color: active ? Colors.white : Colors.white70,
+                  color: active  Colors.white : Colors.white70,
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
                 ),
@@ -2616,7 +2616,7 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
     final frameSize = _imageSize;
     final aspectRatio =
         frameSize != null && frameSize.width > 0 && frameSize.height > 0
-        ? frameSize.width / frameSize.height
+         frameSize.width / frameSize.height
         : _cameraController!.value.aspectRatio;
 
     return Center(
@@ -2642,9 +2642,9 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
                   children: [
                     _overlayButton(
                       icon: _showSkeleton
-                          ? Icons.visibility_rounded
+                           Icons.visibility_rounded
                           : Icons.visibility_off_rounded,
-                      label: _showSkeleton ? 'Ocultar guía' : 'Ver guía',
+                      label: _showSkeleton  'Ocultar guía' : 'Ver guía',
                       active: _showSkeleton,
                       onTap: () =>
                           setState(() => _showSkeleton = !_showSkeleton),
@@ -2883,11 +2883,11 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
                   backgroundColor: Colors.green,
                   foregroundColor: Colors.white,
                   padding: EdgeInsets.symmetric(
-                    horizontal: compact ? 12 : 24,
+                    horizontal: compact  12 : 24,
                     vertical: 12,
                   ),
-                  minimumSize: Size(soloIcono ? 46 : 0, 46),
-                  visualDensity: compact ? VisualDensity.compact : null,
+                  minimumSize: Size(soloIcono  46 : 0, 46),
+                  visualDensity: compact  VisualDensity.compact : null,
                 );
                 final estiloFinalizar = estiloBoton.copyWith(
                   backgroundColor: WidgetStatePropertyAll<Color>(Colors.red),
@@ -2899,7 +2899,7 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
                       _formattedTime,
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: compact ? 24 : 32,
+                        fontSize: compact  24 : 32,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -2908,29 +2908,29 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
                       message: 'Iniciar ejercicio',
                       child: ElevatedButton.icon(
                         onPressed: _isRunning || _guardando
-                            ? null
+                             null
                             : _startTimer,
                         icon: const Icon(Icons.play_arrow),
                         label: soloIcono
-                            ? const SizedBox.shrink()
-                            : Text(_finished ? "Repetir" : "Iniciar"),
+                             const SizedBox.shrink()
+                            : Text(_finished  "Repetir" : "Iniciar"),
                         style: estiloBoton,
                       ),
                     ),
-                    SizedBox(width: compact ? 8 : 12),
+                    SizedBox(width: compact  8 : 12),
                     Tooltip(
                       message: 'Finalizar ejercicio',
                       child: ElevatedButton.icon(
                         onPressed: _guardando
-                            ? null
+                             null
                             : _isRunning
-                            ? () {
+                             () {
                                 _finish(timeUp: false, manual: true);
                               }
                             : () => Navigator.pop(context),
                         icon: const Icon(Icons.stop),
                         label: soloIcono
-                            ? const SizedBox.shrink()
+                             const SizedBox.shrink()
                             : const Text("Finalizar"),
                         style: estiloFinalizar,
                       ),

@@ -229,9 +229,7 @@ public class RecordatorioGlobalScheduler {
 
     private String mensajePush(RecordatorioGlobal recordatorio) {
         String mensaje = recordatorio.getMensaje();
-        return mensaje == null || mensaje.isBlank()
-                ? "Es momento de tu pausa activa. Abre ErgoVida para continuar."
-                : mensaje.trim();
+        return mensaje == null || mensaje.isBlank() ? "Es momento de tu pausa activa. Abre ErgoVida para continuar." : mensaje.trim();
     }
 
     private void agregarDetalle(StringBuilder detalles, String detalle) {

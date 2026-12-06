@@ -1,4 +1,4 @@
-﻿-- ============================================================================
+-- ============================================================================
 -- ErgoVida · Planificador semanal en ergovida_db (Supabase/PostgreSQL)
 --
 -- Ejecutar completo en el SQL Editor de Supabase DESPUÉS de

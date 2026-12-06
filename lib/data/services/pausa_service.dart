@@ -1,4 +1,4 @@
-﻿import '../../core/constants/activity_types.dart';
+import '../../core/constants/activity_types.dart';
 import 'api_client.dart';
 
 class ResultadoRegistroPausa {
@@ -35,7 +35,7 @@ class PausaService {
   // POST: Registrar pausa
   Future<ResultadoRegistroPausa> registrarPausa({
     required int usuarioId,
-    int? ejercicioId,
+    int ejercicioId,
     required bool completada,
     String tipo = ActivityTypes.detectedExercise,
   }) async {
@@ -47,7 +47,7 @@ class PausaService {
         'completada': completada,
         'tipo': ActivityTypes.normalize(tipo),
       });
-      final map = data is Map ? Map<String, dynamic>.from(data) : const <String, dynamic>{};
+      final map = data is Map  Map<String, dynamic>.from(data) : const <String, dynamic>{};
       final cuentaSst = map['cuentaSst'] == true;
       final esDetectado = ActivityTypes.normalize(tipo) == ActivityTypes.detectedExercise;
       return ResultadoRegistroPausa(

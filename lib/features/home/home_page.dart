@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../../core/constants/activity_types.dart';
 import '../../core/theme/app_responsive.dart';
@@ -31,8 +31,8 @@ import '../statistics/statistics_page.dart';
 import '../wellness/wellness_page.dart';
 
 class HomePage extends StatefulWidget {
-  final AppThemeController? themeController;
-  final UserModel? usuario;
+  final AppThemeController themeController;
+  final UserModel usuario;
 
   const HomePage({super.key, this.themeController, this.usuario});
 
@@ -47,9 +47,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final WellnessService _wellnessService = WellnessService();
   final PlanSemanalService _planSemanalService = PlanSemanalService();
 
-  UserModel? _usuario;
+  UserModel _usuario;
   WellnessData _bienestar = WellnessData.empty();
-  PlanDia? _planHoy;
+  PlanDia _planHoy;
   int _pausas = 0;
   int _completados = 0;
   int _minutos = 0;
@@ -58,31 +58,31 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _cargando = true;
   List<_ActividadReciente> _actividad = const [];
 
-  int get _usuarioId => _usuario?.id ?? AuthService.usuarioId;
+  int get _usuarioId => _usuario?.id  AuthService.usuarioId;
   bool get _esAdmin =>
-      UserModel.normalizarRol(_usuario?.rol ?? AuthService.usuarioRol) ==
+      UserModel.normalizarRol(_usuario?.rol  AuthService.usuarioRol) ==
       'ADMINISTRADOR';
   bool get _esLiderSst =>
-      UserModel.normalizarRol(_usuario?.rol ?? AuthService.usuarioRol) ==
+      UserModel.normalizarRol(_usuario?.rol  AuthService.usuarioRol) ==
       'LIDER_SST';
 
   bool get _hayPlanHoy => _planHoy?.hayPlan == true;
   int get _metaDiaria =>
-      _hayPlanHoy ? (_planHoy?.metaTotal ?? 0) : _bienestar.dailyGoal;
+      _hayPlanHoy  (_planHoy?.metaTotal ?? 0) : _bienestar.dailyGoal;
   int get _realizadoMeta =>
-      _hayPlanHoy ? (_planHoy?.realizadoTotal ?? 0) : _pausasHoy;
+      _hayPlanHoy  (_planHoy?.realizadoTotal ?? 0) : _pausasHoy;
   double get _progresoMeta =>
       _metaDiaria <= 0 ? 0 : (_realizadoMeta / _metaDiaria).clamp(0.0, 1.0);
   int get _rachaTotal {
     final local = _bienestar.streak;
-    return local > _racha ? local : _racha;
+    return local > _racha  local : _racha;
   }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _usuario = widget.usuario ?? AuthService.currentUser;
+    _usuario = widget.usuario  AuthService.currentUser;
     final usuario = _usuario;
     if (usuario != null && usuario.id > 0) {
       ReminderService.instance.start(usuario);
@@ -151,7 +151,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final fecha = _parseFecha(e['fecha']);
       if (fecha == null) continue;
       final key = WellnessService.dateKey(fecha);
-      porDia[key] = (porDia[key] ?? 0) + cantidad;
+      porDia[key] = (porDia[key]  0) + cantidad;
       if (key == hoyKey) pausasHoy += cantidad;
     }
 
@@ -168,7 +168,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final fecha = _parseFecha(pausa['fecha']);
       if (fecha == null) continue;
       final key = WellnessService.dateKey(fecha);
-      porDia[key] = porDia[key] ?? 0;
+      porDia[key] = porDia[key]  0;
     }
 
     final localHoy = bienestar.todaySessions().count;
@@ -176,10 +176,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
     var racha = 0;
     var cursor = DateTime.now();
-    if ((porDia[WellnessService.dateKey(cursor)] ?? 0) == 0) {
+    if ((porDia[WellnessService.dateKey(cursor)]  0) == 0) {
       cursor = cursor.subtract(const Duration(days: 1));
     }
-    while (racha < 365 && (porDia[WellnessService.dateKey(cursor)] ?? 0) > 0) {
+    while (racha < 365 && (porDia[WellnessService.dateKey(cursor)]  0) > 0) {
       racha++;
       cursor = cursor.subtract(const Duration(days: 1));
     }
@@ -195,7 +195,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       });
 
     final actividad = listaPausas.take(4).map((p) {
-      final nombre = nombres['${_asInt(p['ejercicioId'])}'] ?? 'Pausa activa';
+      final nombre = nombres['${_asInt(p['ejercicioId'])}']  'Pausa activa';
       return _ActividadReciente(
         nombre: nombre,
         completada: p['completada'] == true,
@@ -223,7 +223,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return int.tryParse(value?.toString() ?? '') ?? 0;
   }
 
-  DateTime? _parseFecha(dynamic value) {
+  DateTime _parseFecha(dynamic value) {
     if (value == null) return null;
     if (value is DateTime) return value;
     return DateTime.tryParse(value.toString());
@@ -245,7 +245,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _abrirPausaGuiada({String? nombre, int? ejercicioId}) async {
+  Future<void> _abrirPausaGuiada({String nombre, int ejercicioId}) async {
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -269,7 +269,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
     if (!mounted) return;
     setState(() {
-      _usuario = AuthService.currentUser ?? _usuario;
+      _usuario = AuthService.currentUser  _usuario;
     });
     _cargarResumen();
   }
@@ -286,7 +286,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   void _alternarTema() {
-    final controller = widget.themeController ?? AppThemeController.instance;
+    final controller = widget.themeController  AppThemeController.instance;
     controller.setTheme(!controller.isDark);
   }
 
@@ -294,7 +294,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: isDark ? AppPalette.darkSurface : Colors.white,
+      backgroundColor: isDark  AppPalette.darkSurface : Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -313,7 +313,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     height: 4,
                     decoration: BoxDecoration(
                       color: isDark
-                          ? AppPalette.darkBorder
+                           AppPalette.darkBorder
                           : const Color(0xFFD8E4EF),
                       borderRadius: BorderRadius.circular(999),
                     ),
@@ -332,14 +332,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 ),
                 _sheetRow(
                   Icons.local_fire_department_rounded,
-                  'Racha actual: $_rachaTotal dÃƒÆ’Ã‚Â­as',
+                  'Racha actual: $_rachaTotal días',
                   const Color(0xFFF97316),
                 ),
                 _sheetRow(
                   Icons.mood_rounded,
                   mood == null
-                      ? 'AÃƒÆ’Ã‚Âºn no registras tu ÃƒÆ’Ã‚Â¡nimo hoy'
-                      : 'ÃƒÆ’Ã‚Ânimo de hoy: ${MoodOption.forScore(mood.score).label}',
+                       'Aún no registras tu ánimo hoy'
+                      : 'Ánimo de hoy: ${MoodOption.forScore(mood.score).label}',
                   AppPalette.blue,
                 ),
                 const SizedBox(height: 12),
@@ -392,8 +392,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Widget _planHoyCard(bool isDark) {
-    final textPrimary = isDark ? Colors.white : brandText;
-    final textSecondary = isDark ? const Color(0xFFCBD5E1) : brandMuted;
+    final textPrimary = isDark  Colors.white : brandText;
+    final textSecondary = isDark  const Color(0xFFCBD5E1) : brandMuted;
     final plan = _planHoy;
     final hayPlan = plan != null && plan.hayPlan;
 
@@ -411,8 +411,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   Text('Meta de hoy', style: TextStyle(color: textPrimary, fontWeight: FontWeight.w800, fontSize: 14)),
                   const SizedBox(height: 2),
                   Text(
-                    'Hoy no tienes ejercicios asignados por el LÃƒÂ­der SST. '
-                    'Puedes continuar con tus pausas activas (prÃƒÂ¡ctica libre: no cuenta para SST, sÃƒÂ­ para tus logros y estadÃƒÂ­sticas personales).',
+                    'Hoy no tienes ejercicios asignados por el Líder SST. '
+                    'Puedes continuar con tus pausas activas (práctica libre: no cuenta para SST, sí para tus logros y estadísticas personales).',
                     style: TextStyle(color: textSecondary, fontSize: 11.5, height: 1.35),
                   ),
                 ],
@@ -424,7 +424,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
 
     final progreso = plan.metaTotal <= 0 ? 0.0 : (plan.realizadoTotal / plan.metaTotal).clamp(0.0, 1.0);
-    final color = plan.completo ? const Color(0xFF15803D) : (plan.estadoGeneral == 'NO_CUMPLIDO' ? const Color(0xFFCF3A3A) : AppPalette.blue);
+    final color = plan.completo  const Color(0xFF15803D) : (plan.estadoGeneral == 'NO_CUMPLIDO' ? const Color(0xFFCF3A3A) : AppPalette.blue);
 
     return AppSurface(
       padding: const EdgeInsets.all(16),
@@ -433,14 +433,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         children: [
           Row(
             children: [
-              IconBadge(icon: plan.completo ? Icons.check_circle_rounded : Icons.track_changes_rounded, color: color, size: 40),
+              IconBadge(icon: plan.completo  Icons.check_circle_rounded : Icons.track_changes_rounded, color: color, size: 40),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('Meta de hoy (SST)', style: TextStyle(color: textPrimary, fontWeight: FontWeight.w800, fontSize: 14)),
-                    Text(plan.modo == 'FIJO' ? 'Plan fijo del LÃƒÂ­der SST' : 'Plan semanal del LÃƒÂ­der SST', style: TextStyle(color: textSecondary, fontSize: 11)),
+                    Text(plan.modo == 'FIJO'  'Plan fijo del Líder SST' : 'Plan semanal del Líder SST', style: TextStyle(color: textSecondary, fontSize: 11)),
                   ],
                 ),
               ),
@@ -454,7 +454,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           const SizedBox(height: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(value: progreso, minHeight: 8, backgroundColor: isDark ? Colors.white.withValues(alpha: 0.1) : const Color(0xFFE2EBF2), valueColor: AlwaysStoppedAnimation<Color>(color)),
+            child: LinearProgressIndicator(value: progreso, minHeight: 8, backgroundColor: isDark  Colors.white.withValues(alpha: 0.1) : const Color(0xFFE2EBF2), valueColor: AlwaysStoppedAnimation<Color>(color)),
           ),
           const SizedBox(height: 6),
           Text('${plan.realizadoTotal} de ${plan.metaTotal} hechos hoy (SST)', style: TextStyle(color: textSecondary, fontSize: 11.5, fontWeight: FontWeight.w600)),
@@ -468,10 +468,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               Padding(
                 padding: const EdgeInsets.only(bottom: 7),
                 child: Row(children: [
-                  Icon(ejercicio.cumplido ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, size: 17, color: ejercicio.cumplido ? color : textSecondary),
+                  Icon(ejercicio.cumplido  Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, size: 17, color: ejercicio.cumplido  color : textSecondary),
                   const SizedBox(width: 9),
                   Expanded(child: Text(ejercicio.nombre, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: textPrimary, fontSize: 12.5, fontWeight: FontWeight.w600))),
-                  Text('${ejercicio.realizado} de ${ejercicio.cantidad}', style: TextStyle(color: ejercicio.cumplido ? color : textSecondary, fontSize: 11, fontWeight: FontWeight.w700)),
+                  Text('${ejercicio.realizado} de ${ejercicio.cantidad}', style: TextStyle(color: ejercicio.cumplido  color : textSecondary, fontSize: 11, fontWeight: FontWeight.w700)),
                 ]),
               ),
           Container(
@@ -479,12 +479,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             margin: const EdgeInsets.only(top: 4),
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(color: const Color(0xFFFFF7ED), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFFED7AA))),
-            child: const Text('PrÃƒÂ¡ctica libre: puedes hacer ejercicios fuera de la franja, pero no cuentan para SST. SÃƒÂ­ cuentan para tus logros y estadÃƒÂ­sticas personales.', style: TextStyle(color: Color(0xFF9A3412), fontSize: 11, height: 1.35, fontWeight: FontWeight.w600)),
+            child: const Text('Práctica libre: puedes hacer ejercicios fuera de la franja, pero no cuentan para SST. Sí cuentan para tus logros y estadísticas personales.', style: TextStyle(color: Color(0xFF9A3412), fontSize: 11, height: 1.35, fontWeight: FontWeight.w600)),
           ),
           if ((plan.rutinasAdicionalesHoy) > 0)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text('${plan.rutinasAdicionalesHoy} rutina(s) adicional(es) hoy Ã‚Â· no suman a la meta SST', style: TextStyle(color: textSecondary, fontSize: 10.5)),
+              child: Text('${plan.rutinasAdicionalesHoy} rutina(s) adicional(es) hoy · no suman a la meta SST', style: TextStyle(color: textSecondary, fontSize: 10.5)),
             ),
         ],
       ),
@@ -492,13 +492,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Widget _franjaHomeCard(FranjaMetaDia franja, bool isDark, Color textPrimary, Color textSecondary) {
-    final color = franja.completa ? const Color(0xFF15803D) : (franja.noCumplida ? const Color(0xFFCF3A3A) : (franja.activa ? AppPalette.blue : brandMuted));
+    final color = franja.completa  const Color(0xFF15803D) : (franja.noCumplida  const Color(0xFFCF3A3A) : (franja.activa  AppPalette.blue : brandMuted));
     final mm = (franja.segundosRestantes ~/ 60).toString().padLeft(2, '0');
     final ss = (franja.segundosRestantes % 60).toString().padLeft(2, '0');
     String horaLabel(String hora) {
       final p = hora.split(':'); if (p.length < 2) return hora;
       final h = int.tryParse(p[0]) ?? 0; final m = int.tryParse(p[1]) ?? 0;
-      final suf = h >= 12 ? 'p. m.' : 'a. m.'; final h12 = h % 12 == 0 ? 12 : h % 12;
+      final suf = h >= 12 ? 'p. m.' : 'a. m.'; final h12 = h % 12 == 0  12 : h % 12;
       return '$h12:${m.toString().padLeft(2, '0')} $suf';
     }
     return Container(
@@ -507,22 +507,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       decoration: BoxDecoration(color: color.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(12), border: Border.all(color: color.withValues(alpha: 0.16))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(franja.completa ? Icons.check_circle_rounded : (franja.noCumplida ? Icons.cancel_rounded : Icons.schedule_rounded), size: 16, color: color),
+          Icon(franja.completa  Icons.check_circle_rounded : (franja.noCumplida  Icons.cancel_rounded : Icons.schedule_rounded), size: 16, color: color),
           const SizedBox(width: 6),
-          Expanded(child: Text('${horaLabel(franja.hora)} Ã‚Â· ${franja.duracionMinutos} min', style: TextStyle(color: textPrimary, fontSize: 12, fontWeight: FontWeight.w800))),
+          Expanded(child: Text('${horaLabel(franja.hora)} · ${franja.duracionMinutos} min', style: TextStyle(color: textPrimary, fontSize: 12, fontWeight: FontWeight.w800))),
           Text(franja.estadoLabel, style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w800)),
         ]),
         if (franja.activa) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Tiempo restante: $mm:$ss', style: const TextStyle(color: AppPalette.blue, fontSize: 11, fontWeight: FontWeight.w700))),
-        if (franja.noCumplida) const Padding(padding: EdgeInsets.only(top: 4), child: Text('Franja vencida: no se puede recuperar. Hacerla ahora cuenta solo como prÃƒÂ¡ctica libre.', style: TextStyle(color: Color(0xFFB42323), fontSize: 10.5, height: 1.35))),
+        if (franja.noCumplida) const Padding(padding: EdgeInsets.only(top: 4), child: Text('Franja vencida: no se puede recuperar. Hacerla ahora cuenta solo como práctica libre.', style: TextStyle(color: Color(0xFFB42323), fontSize: 10.5, height: 1.35))),
         const SizedBox(height: 8),
         for (final ejercicio in franja.ejercicios)
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: Row(children: [
-              Icon(ejercicio.cumplido ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, size: 16, color: ejercicio.cumplido ? const Color(0xFF15803D) : textSecondary),
+              Icon(ejercicio.cumplido  Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, size: 16, color: ejercicio.cumplido  const Color(0xFF15803D) : textSecondary),
               const SizedBox(width: 8),
               Expanded(child: Text(ejercicio.nombre, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: textPrimary, fontSize: 12, fontWeight: FontWeight.w600))),
-              Text('${ejercicio.realizado} de ${ejercicio.cantidad}', style: TextStyle(color: ejercicio.cumplido ? const Color(0xFF15803D) : textSecondary, fontSize: 10.5, fontWeight: FontWeight.w700)),
+              Text('${ejercicio.realizado} de ${ejercicio.cantidad}', style: TextStyle(color: ejercicio.cumplido  const Color(0xFF15803D) : textSecondary, fontSize: 10.5, fontWeight: FontWeight.w700)),
             ]),
           ),
       ]),
@@ -535,23 +535,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       builder: (context, _) {
         final isDark = Theme.of(context).brightness == Brightness.dark;
         final pageBg = isDark
-            ? AppPalette.darkBackground
+             AppPalette.darkBackground
             : AppPalette.background;
 
         return LayoutBuilder(
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= 1040;
             final contentWidth =
-                constraints.maxWidth - (wide ? 288 : 0) - (wide ? 68 : 36);
+                constraints.maxWidth - (wide  288 : 0) - (wide  68 : 36);
 
             return Scaffold(
               backgroundColor: pageBg,
-              drawer: wide ? null : Drawer(width: 290, child: _sidebar(true)),
+              drawer: wide  null : Drawer(width: 290, child: _sidebar(true)),
               body: Container(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: isDark
-                        ? const [Color(0xFF08111F), Color(0xFF0C1A2B)]
+                         const [Color(0xFF08111F), Color(0xFF0C1A2B)]
                         : const [Color(0xFFEAF2F9), AppPalette.background],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
@@ -569,7 +569,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             surfaceTintColor: Colors.transparent,
                             automaticallyImplyLeading: !wide,
                             title: wide
-                                ? null
+                                 null
                                 : const Text(
                                     'ErgoVida',
                                     style: TextStyle(
@@ -578,7 +578,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                   ),
                             actions: [
                               IconButton(
-                                tooltip: 'Resumen del dÃƒÆ’Ã‚Â­a',
+                                tooltip: 'Resumen del día',
                                 onPressed: _mostrarCentroBienestar,
                                 icon: Badge(
                                   isLabelVisible: _realizadoMeta < _metaDiaria,
@@ -594,7 +594,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                 onPressed: _alternarTema,
                                 icon: Icon(
                                   isDark
-                                      ? Icons.light_mode_rounded
+                                       Icons.light_mode_rounded
                                       : Icons.dark_mode_rounded,
                                 ),
                               ),
@@ -617,10 +617,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           ),
                           SliverPadding(
                             padding: EdgeInsets.fromLTRB(
-                              wide ? 34 : AppResponsive.gutter(context),
+                              wide  34 : AppResponsive.gutter(context),
                               10,
-                              wide ? 34 : AppResponsive.gutter(context),
-                              wide ? 40 : 100,
+                              wide  34 : AppResponsive.gutter(context),
+                              wide  40 : 100,
                             ),
                             sliver: SliverList(
                               delegate: SliverChildListDelegate([
@@ -686,24 +686,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 ),
               ),
 
-              // En escritorio se conserva el botÃƒÆ’Ã‚Â³n flotante de prueba de
-              // notificaciones; en mÃƒÆ’Ã‚Â³vil se sustituye por navegaciÃƒÆ’Ã‚Â³n inferior.
+              // En escritorio se conserva el botón flotante de prueba de
+              // notificaciones; en móvil se sustituye por navegación inferior.
               floatingActionButton: wide
-                  ? FloatingActionButton(
+                   FloatingActionButton(
                       onPressed: () {
-                        final service = DesktopNotificationService.instance;
+                              '¡Notificación nativa de Windows funcionando!',
                         if (service.disponible) {
                           service.mostrar(
                             titulo: 'ErgoVida - Prueba',
                             cuerpo:
-                                'Ãƒâ€šÃ‚Â¡NotificaciÃƒÆ’Ã‚Â³n nativa de Windows funcionando!',
+                              '¡Notificación nativa de Windows funcionando!',
                           );
                         } else {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
                               content: Text(
-                                'Las notificaciones nativas solo estÃƒÆ’Ã‚Â¡n disponibles en escritorio.',
-                              ),
+                                'Las notificaciones nativas solo están disponibles en escritorio.',
+                                'Las notificaciones nativas solo están disponibles en escritorio.',
                             ),
                           );
                         }
@@ -712,7 +712,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     )
                   : null,
               bottomNavigationBar: wide
-                  ? null
+                   null
                   : NavigationBar(
                       selectedIndex: 0,
                       labelBehavior:
@@ -804,7 +804,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final nombre = _usuario?.nombre.trim() ?? '';
     final primerNombre = nombre.isEmpty ? '' : nombre.split(' ').first;
     final saludo = primerNombre.isEmpty
-        ? 'Bienvenido a ErgoVida'
+         'Bienvenido a ErgoVida'
         : 'Hola, $primerNombre';
     final porcentaje = (_progresoMeta * 100).round();
     final fecha = _fechaBonita(DateTime.now());
@@ -879,7 +879,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           saludo,
                           style: TextStyle(
                             color: Colors.white,
-                            fontSize: compact ? 28 : 34,
+                            fontSize: compact  28 : 34,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -1,
                             height: 1.08,
@@ -887,7 +887,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Tu bienestar empieza con pequeÃƒÆ’Ã‚Â±os momentos de pausa.',
+                          'Tu bienestar empieza con pequeños momentos de pausa.',
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.72),
                             fontSize: 14.5,
@@ -897,11 +897,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       ],
                     ),
                   ),
-                  SizedBox(width: compact ? 10 : 18),
+                  SizedBox(width: compact  10 : 18),
                   ProgressRing(
                     value: _progresoMeta,
-                    size: compact ? 86 : 108,
-                    strokeWidth: compact ? 8 : 10,
+                    size: compact  86 : 108,
+                    strokeWidth: compact  8 : 10,
                     color: AppPalette.teal,
                     trackColor: Colors.white.withValues(alpha: 0.16),
                     center: Column(
@@ -911,7 +911,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           '$porcentaje%',
                           style: TextStyle(
                             color: Colors.white,
-                            fontSize: compact ? 18 : 22,
+                            fontSize: compact  18 : 22,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.5,
                           ),
@@ -920,7 +920,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           'meta diaria',
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.6),
-                            fontSize: compact ? 8 : 9.5,
+                            fontSize: compact  8 : 9.5,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -1076,28 +1076,28 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final cards = [
       StatTile(
         title: 'Pausas realizadas',
-        value: _cargando ? '...' : '$_pausas',
+        value: _cargando  '...' : '$_pausas',
         caption: 'Totales',
         icon: Icons.self_improvement_rounded,
         color: AppPalette.blue,
       ),
       StatTile(
         title: 'Ejercicios completados',
-        value: _cargando ? '...' : '$_completados',
+        value: _cargando  '...' : '$_completados',
         caption: 'Completados',
         icon: Icons.check_circle_rounded,
         color: AppPalette.teal,
       ),
       StatTile(
         title: 'Tiempo activo',
-        value: _cargando ? '...' : _tiempoActivo,
+        value: _cargando  '...' : _tiempoActivo,
         caption: 'Acumulado',
         icon: Icons.access_time_rounded,
         color: AppPalette.cyan,
       ),
       StatTile(
         title: 'Racha actual',
-        value: _cargando ? '...' : '$_rachaTotal dÃƒÆ’Ã‚Â­as',
+        value: _cargando  '...' : '$_rachaTotal días',
         caption: 'Constancia',
         icon: Icons.local_fire_department_rounded,
         color: const Color(0xFFF97316),
@@ -1105,13 +1105,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     ];
 
     final columnas = maxWidth >= 1180
-        ? 4
+         4
         : maxWidth >= 760
-        ? 2
+         2
         : 1;
     final spacing = 14.0;
     final ancho = columnas == 1
-        ? maxWidth
+         maxWidth
         : (maxWidth - (columnas - 1) * spacing) / columnas;
 
     return Wrap(
@@ -1125,15 +1125,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final acciones = [
       _AccionRapida(
         titulo: 'Pausa guiada',
-        descripcion: 'Temporizador y respiraciÃƒÆ’Ã‚Â³n',
-        icono: Icons.timer_rounded,
+        descripcion: 'Temporizador y respiración',
+        caption: 'Rutinas con cámara',
         color: AppPalette.teal,
         onTap: _abrirPausaGuiada,
         destacada: true,
       ),
       _AccionRapida(
         titulo: 'Ejercicios',
-        descripcion: 'Rutinas con cÃƒÆ’Ã‚Â¡mara',
+        descripcion: 'Rutinas con cámara',
         icono: Icons.fitness_center_rounded,
         color: AppPalette.blue,
         onTap: () => _abrir(ExercisesPage(usuarioId: _usuarioId)),
@@ -1146,7 +1146,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         onTap: () => _abrir(const RoutinePage()),
       ),
       _AccionRapida(
-        titulo: 'EstadÃƒÆ’Ã‚Â­sticas',
+        titulo: 'Estadísticas',
         descripcion: 'Tu progreso detallado',
         icono: Icons.bar_chart_rounded,
         color: AppPalette.navySoft,
@@ -1154,13 +1154,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ),
       _AccionRapida(
         titulo: 'Bienestar',
-        descripcion: 'ÃƒÆ’Ã‚Ânimo, logros y consejos',
+        descripcion: 'Ánimo, logros y consejos',
         icono: Icons.spa_rounded,
         color: const Color(0xFF16A34A),
         onTap: () => _abrir(WellnessPage(usuarioId: _usuarioId)),
       ),
       _AccionRapida(
-        titulo: 'ConfiguraciÃƒÆ’Ã‚Â³n',
+        titulo: 'Configuración',
         descripcion: 'Recordatorios y tema',
         icono: Icons.settings_rounded,
         color: AppPalette.muted,
@@ -1173,7 +1173,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ),
       if (_esLiderSst)
         _AccionRapida(
-          titulo: 'LÃƒÆ’Ã‚Â­der SST',
+          titulo: 'Líder SST',
           descripcion: 'Usuarios y recordatorios globales',
           icono: Icons.health_and_safety_rounded,
           color: const Color(0xFF0F766E),
@@ -1181,7 +1181,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
       if (_esAdmin)
         _AccionRapida(
-          titulo: 'AdministraciÃƒÆ’Ã‚Â³n',
+          titulo: 'Administración',
           descripcion: 'Gestiona usuarios y datos',
           icono: Icons.admin_panel_settings_rounded,
           color: const Color(0xFF7C3AED),
@@ -1192,13 +1192,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return LayoutBuilder(
       builder: (context, constraints) {
         final columnas = constraints.maxWidth >= 1120
-            ? 3
+             3
             : constraints.maxWidth >= 700
-            ? 2
+             2
             : 1;
         final spacing = 14.0;
         final ancho = columnas == 1
-            ? constraints.maxWidth
+             constraints.maxWidth
             : (constraints.maxWidth - (columnas - 1) * spacing) / columnas;
 
         return Wrap(
@@ -1218,7 +1218,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       padding: const EdgeInsets.all(16),
       onTap: accion.onTap,
       borderGradient: accion.destacada
-          ? LinearGradient(
+           LinearGradient(
               colors: [
                 accion.color.withValues(alpha: 0.55),
                 AppPalette.blue.withValues(alpha: 0.35),
@@ -1277,7 +1277,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
 
     return IntrinsicHeight(
-      child: Row(
+            'Registra tu ánimo y descubre tu evolución semanal.'
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(flex: 3, child: recomendada),
@@ -1291,7 +1291,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget _tarjetaRecomendada(bool isDark) {
     return AppSurface(
       gradient: isDark
-          ? null
+           null
           : const LinearGradient(
               colors: [Colors.white, Color(0xFFF3F9FD)],
               begin: Alignment.topLeft,
@@ -1322,7 +1322,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'Ideal para este momento del dÃƒÆ’Ã‚Â­a',
+                      'Ideal para este momento del día',
                       style: TextStyle(fontSize: 11.5, color: AppPalette.muted),
                     ),
                   ],
@@ -1336,8 +1336,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ],
           ),
           const SizedBox(height: 18),
-          const Text(
-            'RespiraciÃƒÆ’Ã‚Â³n consciente',
+            subtitle: 'Últimas pausas registradas',
+            'Respiración consciente',
             style: TextStyle(
               fontSize: 21,
               fontWeight: FontWeight.w800,
@@ -1346,8 +1346,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 6),
           const Text(
-            'Inhala en 4 tiempos, mantÃƒÆ’Ã‚Â©n 2 y exhala en 6. '
-            'Una pausa breve para bajar el ritmo y recuperar la concentraciÃƒÆ’Ã‚Â³n.',
+            'Inhala en 4 tiempos, mantén 2 y exhala en 6. '
+            'Una pausa breve para bajar el ritmo y recuperar la concentración.',
             style: TextStyle(
               fontSize: 13,
               color: AppPalette.muted,
@@ -1363,7 +1363,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   icon: Icons.play_arrow_rounded,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   onPressed: () =>
-                      _abrirPausaGuiada(nombre: 'RespiraciÃƒÆ’Ã‚Â³n consciente'),
+                      _abrirPausaGuiada(nombre: 'Respiración consciente'),
                 ),
               ),
               const SizedBox(width: 10),
@@ -1402,7 +1402,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'Ãƒâ€šÃ‚Â¿CÃƒÆ’Ã‚Â³mo te sientes hoy?',
+                  '¿Cómo te sientes hoy?',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
                 ),
               ),
@@ -1423,7 +1423,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           const SizedBox(height: 12),
           Text(
             seleccion == null
-                ? 'Registra tu ÃƒÆ’Ã‚Â¡nimo y descubre tu evoluciÃƒÆ’Ã‚Â³n semanal.'
+                'Registra tu ánimo y descubre tu evolución semanal.'
                 : 'Hoy te sientes: ${seleccion.label}.',
             style: const TextStyle(
               fontSize: 12,
@@ -1443,7 +1443,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
         ],
       ),
-    );
+      'Respeta tus límites: un par de minutos de movimiento pueden mejorar tu productividad y tu ánimo.',
   }
 
   Widget _miniMood(MoodOption option, bool selected) {
@@ -1466,12 +1466,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
           color: selected
-              ? Color(option.color).withValues(alpha: 0.14)
+               Color(option.color).withValues(alpha: 0.14)
               : const Color(0xFFF5F9FC),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: selected
-                ? Color(option.color).withValues(alpha: 0.45)
+      'sábado',
+                 Color(option.color).withValues(alpha: 0.45)
                 : const Color(0xFFE8F0F7),
           ),
         ),
@@ -1485,13 +1485,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Widget _actividadCard(bool isDark) {
-    return AppSurface(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    if (diferencia == 0) return 'Hoy · $hora';
+    if (diferencia == 1) return 'Ayer · $hora';
+    if (diferencia < 7) return 'Hace $diferencia días · $hora';
         children: [
           SectionHeader(
             title: 'Actividad reciente',
-            subtitle: 'ÃƒÆ’Ã…Â¡ltimas pausas registradas',
+            subtitle: 'Últimas pausas registradas',
             icon: Icons.history_rounded,
             trailing: TextButton(
               onPressed: () => _abrir(StatisticsPage(usuarioId: _usuarioId)),
@@ -1502,9 +1502,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           if (_actividad.isEmpty)
             const AppEmptyState(
               icon: Icons.history_toggle_off_rounded,
-              title: 'AÃƒÆ’Ã‚Âºn no hay actividad',
+              title: 'Aún no hay actividad',
               message:
-                  'Completa tu primera pausa guiada para ver tu historial aquÃƒÆ’Ã‚Â­.',
+                  'Completa tu primera pausa guiada para ver tu historial aquí.',
             )
           else
             for (var i = 0; i < _actividad.length; i++) ...[
@@ -1521,9 +1521,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       children: [
         IconBadge(
           icon: item.completada
-              ? Icons.check_circle_rounded
+               Icons.check_circle_rounded
               : Icons.timelapse_rounded,
-          color: item.completada ? AppPalette.teal : AppPalette.blue,
+          color: item.completada  AppPalette.teal : AppPalette.blue,
           size: 40,
         ),
         const SizedBox(width: 12),
@@ -1549,8 +1549,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
         ),
         AppPill(
-          text: item.completada ? 'Completada' : 'En curso',
-          color: item.completada ? AppPalette.teal : AppPalette.blue,
+          text: item.completada  'Completada' : 'En curso',
+          color: item.completada  AppPalette.teal : AppPalette.blue,
         ),
       ],
     );
@@ -1562,7 +1562,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: isDark
-              ? const [Color(0xFF13253A), Color(0xFF0F1D2E)]
+               const [Color(0xFF13253A), Color(0xFF0F1D2E)]
               : const [Color(0xFF0E2238), Color(0xFF17587D)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -1591,7 +1591,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Consejo del dÃƒÆ’Ã‚Â­a',
+                  'Consejo del día',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 15,
@@ -1618,12 +1618,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   String _consejoDelDia() {
     const consejos = [
       'Aplica la regla 20-20-20: cada 20 minutos mira 20 segundos algo a 6 metros de distancia.',
-      'MantÃƒÆ’Ã‚Â©n la espalda apoyada y los pies en el suelo. Tu postura tambiÃƒÆ’Ã‚Â©n descansa.',
-      'Bebe agua durante la jornada. La hidrataciÃƒÆ’Ã‚Â³n mejora tu concentraciÃƒÆ’Ã‚Â³n.',
-      'Sube y baja los hombros lentamente 5 veces para liberar la tensiÃƒÆ’Ã‚Â³n del cuello.',
-      'Una pausa de 2 minutos cada hora puede mejorar tu productividad y tu ÃƒÆ’Ã‚Â¡nimo.',
+      'Mantén la espalda apoyada y los pies en el suelo. Tu postura también descansa.',
+      'Bebe agua durante la jornada. La hidratación mejora tu concentración.',
+      'Sube y baja los hombros lentamente 5 veces para liberar la tensión del cuello.',
+      'Una pausa de 2 minutos cada hora puede mejorar tu productividad y tu ánimo.',
       'Parpadea con frecuencia frente a la pantalla para evitar la fatiga visual.',
-      'Camina unos pasos cada hora: activa la circulaciÃƒÆ’Ã‚Â³n y despeja la mente.',
+      'Camina unos pasos cada hora: activa la circulación y despeja la mente.',
     ];
     return consejos[DateTime.now().weekday % consejos.length];
   }
@@ -1646,10 +1646,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     const dias = [
       'lunes',
       'martes',
-      'miÃƒÆ’Ã‚Â©rcoles',
+      'miércoles',
       'jueves',
       'viernes',
-      'sÃƒÆ’Ã‚Â¡bado',
+      'sábado',
       'domingo',
     ];
     return '${dias[date.weekday - 1]} ${date.day} ${meses[date.month - 1]}';
@@ -1663,9 +1663,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final hora =
         '${fecha.hour.toString().padLeft(2, '0')}:${fecha.minute.toString().padLeft(2, '0')}';
 
-    if (diferencia == 0) return 'Hoy Ãƒâ€šÃ‚Â· $hora';
-    if (diferencia == 1) return 'Ayer Ãƒâ€šÃ‚Â· $hora';
-    if (diferencia < 7) return 'Hace $diferencia dÃƒÆ’Ã‚Â­as Ãƒâ€šÃ‚Â· $hora';
+    if (diferencia == 0) return 'Hoy · $hora';
+    if (diferencia == 1) return 'Ayer · $hora';
+    if (diferencia < 7) return 'Hace $diferencia días · $hora';
     return '${fecha.day}/${fecha.month}/${fecha.year}';
   }
 }
@@ -1673,7 +1673,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 class _ActividadReciente {
   final String nombre;
   final bool completada;
-  final DateTime? fecha;
+  final DateTime fecha;
 
   const _ActividadReciente({
     required this.nombre,
@@ -1701,7 +1701,7 @@ class _AccionRapida {
 }
 
 class _Sidebar extends StatelessWidget {
-  final UserModel? usuario;
+  final UserModel usuario;
   final bool esAdmin;
   final bool esLiderSst;
   final bool isDark;
@@ -1812,7 +1812,7 @@ class _Sidebar extends StatelessWidget {
               _grupo('BIENESTAR'),
               _item(
                 Icons.bar_chart_rounded,
-                'EstadÃƒÆ’Ã‚Â­sticas',
+                'Estadísticas',
                 false,
                 onEstadisticas,
               ),
@@ -1820,10 +1820,10 @@ class _Sidebar extends StatelessWidget {
               _item(Icons.person_rounded, 'Mi perfil', false, onPerfil),
               if (esLiderSst) ...[
                 const SizedBox(height: 14),
-                _grupo('GESTIÃƒÆ’Ã¢â‚¬Å“N SST'),
+                _grupo('GESTIÓN SST'),
                 _item(
                   Icons.health_and_safety_rounded,
-                  'Panel lÃƒÆ’Ã‚Â­der SST',
+                  'Panel líder SST',
                   false,
                   onLiderSst,
                   destacado: true,
@@ -1831,7 +1831,7 @@ class _Sidebar extends StatelessWidget {
               ],
               if (esAdmin) ...[
                 const SizedBox(height: 14),
-                _grupo('ADMINISTRACIÃƒÆ’Ã¢â‚¬Å“N'),
+                _grupo('ADMINISTRACIÓN'),
                 _item(
                   Icons.admin_panel_settings_rounded,
                   'Panel administrador',
@@ -1844,13 +1844,13 @@ class _Sidebar extends StatelessWidget {
               _grupo('SISTEMA'),
               _item(
                 Icons.settings_rounded,
-                'ConfiguraciÃƒÆ’Ã‚Â³n',
+                'Configuración',
                 false,
                 onConfiguracion,
               ),
               _item(
-                isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                isDark ? 'Tema claro' : 'Tema oscuro',
+                isDark  Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                isDark  'Tema claro' : 'Tema oscuro',
                 false,
                 onTema,
               ),
@@ -1866,7 +1866,7 @@ class _Sidebar extends StatelessWidget {
                     size: 21,
                   ),
                   title: const Text(
-                    'Cerrar sesiÃƒÆ’Ã‚Â³n',
+                    'Cerrar sesión',
                     style: TextStyle(
                       color: Color(0xFFFFB4B4),
                       fontWeight: FontWeight.w600,
@@ -1901,9 +1901,9 @@ class _Sidebar extends StatelessWidget {
     );
   }
 
-  Widget _perfil(UserModel? usuario) {
+  Widget _perfil(UserModel usuario) {
     final nombre = usuario?.nombre ?? 'Invitado';
-    final correo = usuario?.correo ?? 'Sin sesiÃƒÆ’Ã‚Â³n';
+    final correo = usuario?.correo ?? 'Sin sesión';
     final rol = usuario?.rolEtiqueta ?? 'Usuario';
     final rolEspecial =
         (usuario?.esAdmin ?? false) || (usuario?.esLiderSst ?? false);
@@ -1956,7 +1956,7 @@ class _Sidebar extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: rolEspecial
-                        ? AppPalette.teal.withValues(alpha: 0.2)
+                         AppPalette.teal.withValues(alpha: 0.2)
                         : Colors.white.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(999),
                   ),
@@ -1964,7 +1964,7 @@ class _Sidebar extends StatelessWidget {
                     rol,
                     style: TextStyle(
                       color: rolEspecial
-                          ? const Color(0xFF7FF3E1)
+                           const Color(0xFF7FF3E1)
                           : const Color(0xFFCBD5E1),
                       fontSize: 9,
                       fontWeight: FontWeight.w700,
@@ -1987,16 +1987,16 @@ class _Sidebar extends StatelessWidget {
     VoidCallback onTap, {
     bool destacado = false,
   }) {
-    final color = destacado ? const Color(0xFF7FF3E1) : Colors.white;
+    final color = destacado  const Color(0xFF7FF3E1) : Colors.white;
     return Material(
       type: MaterialType.transparency,
       child: Container(
         margin: const EdgeInsets.only(bottom: 4),
         child: Material(
           color: active
-              ? AppPalette.blue.withValues(alpha: 0.28)
+               AppPalette.blue.withValues(alpha: 0.28)
               : destacado
-              ? AppPalette.teal.withValues(alpha: 0.12)
+               AppPalette.teal.withValues(alpha: 0.12)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(13),
           child: InkWell(

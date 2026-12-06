@@ -35,7 +35,7 @@ class _LeaderPageState extends State<LeaderPage>
   List<RecordatorioGlobal> _recordatorios = const [];
   SstMetasConfig _metas = const SstMetasConfig();
   bool _cargando = true;
-  String? _error;
+  String _error;
 
   @override
   void initState() {
@@ -70,7 +70,7 @@ class _LeaderPageState extends State<LeaderPage>
           final hoy = DateTime.now();
           final fechaHoy = '${hoy.year}-${hoy.month.toString().padLeft(2, '0')}-${hoy.day.toString().padLeft(2, '0')}';
           final planHoy = semana.isEmpty
-              ? PlanDia.vacio(fechaHoy, hoy.weekday)
+               PlanDia.vacio(fechaHoy, hoy.weekday)
               : semana.firstWhere((d) => d.fecha == fechaHoy, orElse: () => semana.first);
           return MapEntry(u.id, planHoy);
         } catch (_) {
@@ -113,7 +113,7 @@ class _LeaderPageState extends State<LeaderPage>
     Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
   }
 
-  Future<void> _abrirDialogoRecordatorio({RecordatorioGlobal? actual}) async {
+  Future<void> _abrirDialogoRecordatorio({RecordatorioGlobal actual}) async {
     final resultado = await showDialog<_RecordatorioFormResult>(
       context: context,
       builder: (_) => _RecordatorioDialog(actual: actual),
@@ -202,7 +202,7 @@ class _LeaderPageState extends State<LeaderPage>
       SnackBar(
         content: Text(mensaje),
         backgroundColor: esError
-            ? const Color(0xFFB42323)
+             const Color(0xFFB42323)
             : const Color(0xFF15803D),
         behavior: SnackBarBehavior.floating,
       ),
@@ -221,12 +221,12 @@ class _LeaderPageState extends State<LeaderPage>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textPrimary = isDark ? Colors.white : brandText;
-    final textSecondary = isDark ? const Color(0xFFCBD5E1) : brandMuted;
+    final textPrimary = isDark  Colors.white : brandText;
+    final textSecondary = isDark  const Color(0xFFCBD5E1) : brandMuted;
 
     return Scaffold(
       backgroundColor: isDark
-          ? const Color(0xFF0B1424)
+           const Color(0xFF0B1424)
           : const Color(0xFFEAF3F8),
       appBar: AppBar(
         title: const Text(
@@ -279,9 +279,9 @@ class _LeaderPageState extends State<LeaderPage>
         },
       ),
       body: _cargando
-          ? const Center(child: CircularProgressIndicator(color: brandBlue))
+           const Center(child: CircularProgressIndicator(color: brandBlue))
           : _error != null
-          ? _estadoError(textPrimary, textSecondary)
+           _estadoError(textPrimary, textSecondary)
           : TabBarView(
               controller: _tabController,
               children: [
@@ -519,7 +519,7 @@ class _LeaderPageState extends State<LeaderPage>
                   Text(
                     titulo,
                     style: TextStyle(
-                      color: isDark ? const Color(0xFFCBD5E1) : brandMuted,
+                      color: isDark  const Color(0xFFCBD5E1) : brandMuted,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -538,16 +538,16 @@ class _LeaderPageState extends State<LeaderPage>
     bool isDark,
     Color textPrimary,
     Color textSecondary,
-    PlanDia? planHoy,
+    PlanDia planHoy,
   ) {
     final color = _metas.semaforo(usuario.ejerciciosRealizados);
-    final plan = planHoy ?? PlanDia.vacio('', 0);
+    final plan = planHoy  PlanDia.vacio('', 0);
     final estado = !plan.tieneMeta
-        ? 'Sin plan hoy'
-        : (plan.completo ? 'Cumplido' : (plan.estadoGeneral == 'NO_CUMPLIDO' ? 'No cumplido' : 'Pendiente'));
+         'Sin plan hoy'
+        : (plan.completo  'Cumplido' : (plan.estadoGeneral == 'NO_CUMPLIDO' ? 'No cumplido' : 'Pendiente'));
     final estadoColor = !plan.tieneMeta
-        ? brandMuted
-        : (plan.completo ? const Color(0xFF15803D) : (plan.estadoGeneral == 'NO_CUMPLIDO' ? const Color(0xFFCF3A3A) : brandBlue));
+         brandMuted
+        : (plan.completo  const Color(0xFF15803D) : (plan.estadoGeneral == 'NO_CUMPLIDO' ? const Color(0xFFCF3A3A) : brandBlue));
 
     return AppSurface(
       padding: const EdgeInsets.all(16),
@@ -569,7 +569,7 @@ class _LeaderPageState extends State<LeaderPage>
                   backgroundColor: color.withValues(alpha: 0.14),
                   child: Text(
                     usuario.nombre.isNotEmpty
-                        ? usuario.nombre[0].toUpperCase()
+                         usuario.nombre[0].toUpperCase()
                         : '?',
                     style: TextStyle(color: color, fontWeight: FontWeight.w800),
                   ),
@@ -642,11 +642,11 @@ class _LeaderPageState extends State<LeaderPage>
 
   Widget _franjaUsuarioRow(FranjaMetaDia franja, Color textPrimary, Color textSecondary) {
     final color = franja.completa
-        ? const Color(0xFF15803D)
-        : (franja.noCumplida ? const Color(0xFFCF3A3A) : (franja.activa ? brandBlue : brandMuted));
+         const Color(0xFF15803D)
+        : (franja.noCumplida  const Color(0xFFCF3A3A) : (franja.activa  brandBlue : brandMuted));
     final icon = franja.completa
-        ? Icons.check_circle_rounded
-        : (franja.noCumplida ? Icons.cancel_rounded : Icons.schedule_rounded);
+         Icons.check_circle_rounded
+        : (franja.noCumplida  Icons.cancel_rounded : Icons.schedule_rounded);
     final detalle = franja.ejercicios.map((e) => '${e.nombre} (${e.realizado}/${e.cantidad})').join(' · ');
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -693,7 +693,7 @@ class _LeaderPageState extends State<LeaderPage>
     Color textPrimary,
     Color textSecondary,
   ) {
-    final color = item.activo ? brandBlue : brandMuted;
+    final color = item.activo  brandBlue : brandMuted;
     return AppSurface(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -778,7 +778,7 @@ class _RecordatorioFormResult {
 }
 
 class _RecordatorioDialog extends StatefulWidget {
-  final RecordatorioGlobal? actual;
+  final RecordatorioGlobal actual;
 
   const _RecordatorioDialog({this.actual});
 
@@ -820,25 +820,25 @@ class _RecordatorioDialogState extends State<_RecordatorioDialog> {
     super.dispose();
   }
 
-  TimeOfDay _parseHora(String? valor) {
+  TimeOfDay _parseHora(String valor) {
     if (valor == null || !valor.contains(':')) {
       return const TimeOfDay(hour: 14, minute: 0);
     }
     final partes = valor.split(':');
     return TimeOfDay(
-      hour: int.tryParse(partes[0]) ?? 14,
+      hour: int.tryParse(partes[0])  14,
       minute: int.tryParse(partes[1]) ?? 0,
     );
   }
 
-  Set<int> _parseDias(String? valor) {
+  Set<int> _parseDias(String valor) {
     final dias =
         valor
             ?.split(',')
             .map((item) => int.tryParse(item.trim()))
             .whereType<int>()
             .where((dia) => dia >= 1 && dia <= 7)
-            .toSet() ??
+            .toSet() ?
         <int>{};
     return dias.isEmpty ? {1, 2, 3, 4, 5} : dias;
   }

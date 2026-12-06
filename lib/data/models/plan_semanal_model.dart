@@ -1,7 +1,7 @@
-﻿/// Modelos del planificador semanal del Líder SST y de la meta diaria.
+/// Modelos del planificador semanal del L?der SST y de la meta diaria.
 ///
-/// El backend es la fuente de verdad: aquí solo se interpretan las respuestas
-/// ya validadas (qué ejercicios aplican hoy y cuántos cuentan para SST).
+/// El backend es la fuente de verdad: aqu? solo se interpretan las respuestas
+/// ya validadas (qu? ejercicios aplican hoy y cu?ntos cuentan para SST).
 library;
 
 int _asInt(dynamic value) {
@@ -201,10 +201,10 @@ class PlanDia {
   String get estadoGeneral {
     if (!tieneMeta) return 'SIN_PLAN';
     if (completo) return 'CUMPLIDO';
-    // Si todas las franjas vencieron y no está completo => no cumplido.
     final pendientes = franjas.where((f) => f.pendiente).toList();
     final vencidas = franjas.where((f) => f.noCumplida).toList();
     if (pendientes.isEmpty && vencidas.isNotEmpty) return 'NO_CUMPLIDO';
+    if (franjas.any((f) => f.noCumplida)) return 'NO_CUMPLIDO';
     return 'PENDIENTE';
   }
 }

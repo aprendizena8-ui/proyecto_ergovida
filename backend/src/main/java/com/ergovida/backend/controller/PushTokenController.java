@@ -39,12 +39,8 @@ public class PushTokenController {
 
         User usuario = roleGuard.requireUser(request);
 
-        String token = body.get("token") == null
-                ? ""
-                : body.get("token").trim();
-        String plataforma = body.get("plataforma") == null
-                ? ""
-                : body.get("plataforma").trim().toLowerCase(Locale.ROOT);
+        String token = body.get("token") == null ? "" : body.get("token").trim();
+        String plataforma = body.get("plataforma") == null ? "" : body.get("plataforma").trim().toLowerCase(Locale.ROOT);
 
         if (token.isEmpty()) {
             throw new ResponseStatusException(
@@ -86,9 +82,7 @@ public class PushTokenController {
             HttpServletRequest request) {
 
         User usuario = roleGuard.requireUser(request);
-        String token = body.get("token") == null
-                ? ""
-                : body.get("token").trim();
+        String token = body.get("token") == null ? "" : body.get("token").trim();
 
         if (token.isEmpty()) {
             return ResponseEntity.badRequest().build();

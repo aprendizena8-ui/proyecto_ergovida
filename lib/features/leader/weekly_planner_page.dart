@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/models/plan_semanal_model.dart';
@@ -35,7 +35,7 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
   DateTime _semana = _lunesDe(DateTime.now());
   bool _cargando = true;
   bool _guardando = false;
-  String? _error;
+  String _error;
 
   @override
   void initState() {
@@ -209,9 +209,9 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
     });
   }
 
-  String? _validarAntesDeGuardar() {
+  String _validarAntesDeGuardar() {
     for (var dia = 1; dia <= 7; dia++) {
-      final items = _asignaciones[dia] ?? const <EjercicioPlanSemanal>[];
+      final items = _asignaciones[dia]  const <EjercicioPlanSemanal>[];
       final recordatorios = _recordatoriosDelDia(dia);
       final horasValidas = recordatorios.map((r) => r.hora).toSet();
       for (final item in items) {
@@ -231,11 +231,11 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
       for (final item in items) {
         final h = item.hora;
         if (h == null) continue;
-        porHora[h] = porHora[h] == null ? item.duracionMinutos : (porHora[h]! > item.duracionMinutos ? porHora[h]! : item.duracionMinutos);
+        porHora[h] = porHora[h] == null ? item.duracionMinutos : (porHora[h]! > item.duracionMinutos  porHora[h]! : item.duracionMinutos);
       }
       final franjas = porHora.entries.map((e) {
         final p = e.key.split(':');
-        final inicio = (int.tryParse(p[0]) ?? 0) * 60 + (int.tryParse(p.length > 1 ? p[1] : '0') ?? 0);
+        final inicio = (int.tryParse(p[0]) ?? 0) * 60 + (int.tryParse(p.length > 1  p[1] : '0') ?? 0);
         return _Rango(inicio, inicio + e.value, e.key);
       }).toList()..sort((a,b)=>a.inicio.compareTo(b.inicio));
       for (var i = 1; i < franjas.length; i++) {
@@ -274,7 +274,7 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
 
   void _mensaje(String texto, {bool ok = true}) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      backgroundColor: ok ? const Color(0xFF15803D) : const Color(0xFFCF3A3A),
+      backgroundColor: ok  const Color(0xFF15803D) : const Color(0xFFCF3A3A),
       behavior: SnackBarBehavior.floating,
       content: Text(texto),
     ));
@@ -289,17 +289,17 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textPrimary = isDark ? Colors.white : brandText;
-    final textSecondary = isDark ? const Color(0xFFCBD5E1) : brandMuted;
+    final textPrimary = isDark  Colors.white : brandText;
+    final textSecondary = isDark  const Color(0xFFCBD5E1) : brandMuted;
     final contenido = _contenido(isDark, textPrimary, textSecondary);
     if (widget.embedded) return contenido;
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0B1424) : const Color(0xFFEAF3F8),
+      backgroundColor: isDark  const Color(0xFF0B1424) : const Color(0xFFEAF3F8),
       appBar: AppBar(
         title: const Text('Plan semanal', style: TextStyle(fontWeight: FontWeight.w800)),
         backgroundColor: Colors.transparent,
         foregroundColor: textPrimary,
-        actions: [IconButton(tooltip: 'Actualizar', onPressed: _cargando ? null : _cargar, icon: const Icon(Icons.refresh_rounded))],
+        actions: [IconButton(tooltip: 'Actualizar', onPressed: _cargando  null : _cargar, icon: const Icon(Icons.refresh_rounded))],
       ),
       body: contenido,
     );
@@ -325,7 +325,7 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Modo de repetición', style: TextStyle(color: textPrimary, fontWeight: FontWeight.w800, fontSize: 15)),
               const SizedBox(height: 4),
-              Text(_modo == 'FIJO' ? 'Se repite todas las semanas hasta que lo cambies.' : 'Aplica a la semana elegida. Si no defines la siguiente, se usa el último plan dejado.', style: TextStyle(color: textSecondary, fontSize: 12)),
+              Text(_modo == 'FIJO'  'Se repite todas las semanas hasta que lo cambies.' : 'Aplica a la semana elegida. Si no defines la siguiente, se usa el último plan dejado.', style: TextStyle(color: textSecondary, fontSize: 12)),
               const SizedBox(height: 12),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 ChoiceChip(label: const Text('Fijo todos los meses'), selected: _modo == 'FIJO', onSelected: (_) => _cambiarModo('FIJO')),
@@ -337,7 +337,7 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
                   IconButton(tooltip: 'Semana anterior', onPressed: () => _moverSemana(-7), icon: const Icon(Icons.chevron_left_rounded)),
                   Expanded(child: Column(children: [
                     Text('Semana del ${_etiquetaSemana()}', textAlign: TextAlign.center, style: TextStyle(color: textPrimary, fontWeight: FontWeight.w700, fontSize: 13)),
-                    Text(_semanaActual() ? 'Semana actual' : 'Semana elegida', style: TextStyle(color: textSecondary, fontSize: 11)),
+                    Text(_semanaActual()  'Semana actual' : 'Semana elegida', style: TextStyle(color: textSecondary, fontSize: 11)),
                   ])),
                   IconButton(tooltip: 'Semana siguiente', onPressed: () => _moverSemana(7), icon: const Icon(Icons.chevron_right_rounded)),
                 ]),
@@ -349,10 +349,10 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
           for (var dia = 1; dia <= 7; dia++) ...[_diaCard(dia, isDark, textPrimary, textSecondary), const SizedBox(height: 12)],
           const SizedBox(height: 6),
           FilledButton.icon(
-            onPressed: _guardando ? null : _guardar,
+            onPressed: _guardando  null : _guardar,
             style: FilledButton.styleFrom(backgroundColor: brandBlue, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 15), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-            icon: _guardando ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.save_rounded),
-            label: Text(_guardando ? 'Guardando...' : 'Guardar plan semanal', style: const TextStyle(fontWeight: FontWeight.w800)),
+            icon: _guardando  const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.save_rounded),
+            label: Text(_guardando  'Guardando...' : 'Guardar plan semanal', style: const TextStyle(fontWeight: FontWeight.w800)),
           ),
           const SizedBox(height: 10),
           Text('Los cambios aplican desde este momento hacia adelante. Los días ya registrados no se modifican.', textAlign: TextAlign.center, style: TextStyle(color: textSecondary, fontSize: 11.5)),
@@ -370,7 +370,7 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
   bool _semanaActual() => _lunesDe(DateTime.now()).difference(_semana).inDays.abs() < 1;
 
   Widget _diaCard(int dia, bool isDark, Color textPrimary, Color textSecondary) {
-    final ejercicios = _asignaciones[dia] ?? const <EjercicioPlanSemanal>[];
+    final ejercicios = _asignaciones[dia]  const <EjercicioPlanSemanal>[];
     final recordatorios = _recordatoriosDelDia(dia);
     final horas = recordatorios.map((r) => _etiquetaHora(r.hora)).toList();
     final total = ejercicios.fold<int>(0, (suma, item) => suma + item.cantidad);
@@ -413,13 +413,13 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
           for (final horaKey in horasOrdenadas) ...[
             Padding(
               padding: const EdgeInsets.only(bottom: 6, top: 2),
-              child: Text(horaKey == '__sin_hora__' ? 'Sin hora (debes reasignar)' : 'Franja ${_etiquetaHora(horaKey)} · ${grupos[horaKey]!.first.duracionMinutos} min', style: TextStyle(color: horaKey == '__sin_hora__' ? const Color(0xFFB42323) : brandBlue, fontSize: 11.5, fontWeight: FontWeight.w800)),
+              child: Text(horaKey == '__sin_hora__'  'Sin hora (debes reasignar)' : 'Franja ${_etiquetaHora(horaKey)} · ${grupos[horaKey]!.first.duracionMinutos} min', style: TextStyle(color: horaKey == '__sin_hora__' ? const Color(0xFFB42323) : brandBlue, fontSize: 11.5, fontWeight: FontWeight.w800)),
             ),
             for (final item in grupos[horaKey]!)
               Container(
                 margin: const EdgeInsets.only(bottom: 6),
                 padding: const EdgeInsets.fromLTRB(12, 7, 4, 7),
-                decoration: BoxDecoration(color: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF4F8FB), borderRadius: BorderRadius.circular(11)),
+                decoration: BoxDecoration(color: isDark  Colors.white.withValues(alpha: 0.04) : const Color(0xFFF4F8FB), borderRadius: BorderRadius.circular(11)),
                 child: Row(children: [
                   const Icon(Icons.fitness_center_rounded, size: 15, color: brandBlue),
                   const SizedBox(width: 8),
@@ -449,9 +449,9 @@ class _SeleccionEjercicio {
   final int ejercicioId;
   final String nombre;
   final int cantidad;
-  final String? hora;
+  final String hora;
   final int duracionMinutos;
-  final int? recordatorioGlobalId;
+  final int recordatorioGlobalId;
   const _SeleccionEjercicio({required this.ejercicioId, required this.nombre, required this.cantidad, required this.hora, required this.duracionMinutos, required this.recordatorioGlobalId});
 }
 
@@ -459,9 +459,9 @@ class _EjercicioPlanDialog extends StatefulWidget {
   final String titulo;
   final List<_EjercicioCatalogo> catalogo;
   final List<RecordatorioGlobal> opcionesHora;
-  final int? ejercicioFijo;
+  final int ejercicioFijo;
   final int cantidadInicial;
-  final String? horaInicial;
+  final String horaInicial;
   final int duracionInicial;
 
   const _EjercicioPlanDialog({required this.titulo, required this.catalogo, required this.opcionesHora, this.ejercicioFijo, this.cantidadInicial = 5, this.horaInicial, this.duracionInicial = 60});
@@ -473,8 +473,8 @@ class _EjercicioPlanDialog extends StatefulWidget {
 class _EjercicioPlanDialogState extends State<_EjercicioPlanDialog> {
   final TextEditingController _cantidadController = TextEditingController();
   final TextEditingController _duracionController = TextEditingController();
-  int? _seleccion;
-  String? _hora;
+  int _seleccion;
+  String _hora;
 
   @override
   void initState() {
@@ -488,7 +488,7 @@ class _EjercicioPlanDialogState extends State<_EjercicioPlanDialog> {
   @override
   void dispose() { _cantidadController.dispose(); _duracionController.dispose(); super.dispose(); }
 
-  _EjercicioCatalogo? get _ejercicioSeleccionado {
+  _EjercicioCatalogo get _ejercicioSeleccionado {
     for (final item in widget.catalogo) { if (item.id == _seleccion) return item; }
     return null;
   }
@@ -518,7 +518,7 @@ class _EjercicioPlanDialogState extends State<_EjercicioPlanDialog> {
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'Ejercicio', border: OutlineInputBorder()),
               items: widget.catalogo.map((item) => DropdownMenuItem<int>(value: item.id, child: Text(item.nombre, maxLines: 1, overflow: TextOverflow.ellipsis))).toList(),
-              onChanged: fijo ? null : (valor) => setState(() => _seleccion = valor),
+              onChanged: fijo  null : (valor) => setState(() => _seleccion = valor),
             ),
           const SizedBox(height: 14),
           DropdownButtonFormField<String>(
@@ -539,7 +539,7 @@ class _EjercicioPlanDialogState extends State<_EjercicioPlanDialog> {
         ElevatedButton(
           onPressed: _ejercicioSeleccionado == null || _hora == null ? null : () {
             final cantidad = int.tryParse(_cantidadController.text.trim());
-            final duracion = int.tryParse(_duracionController.text.trim()) ?? 60;
+            final duracion = int.tryParse(_duracionController.text.trim())  60;
             if (cantidad == null || cantidad < 1 || cantidad > 1000) {
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('La cantidad debe estar entre 1 y 1000.')));
               return;

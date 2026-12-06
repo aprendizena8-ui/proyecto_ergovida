@@ -1,4 +1,4 @@
-﻿-- ============================================================================
+-- ============================================================================
 -- ErgoVida · Verificación rápida del esquema ergovida_db (solo lectura)
 --
 -- Ejecutar en el SQL Editor de Supabase. No modifica datos.

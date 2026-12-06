@@ -52,9 +52,7 @@ public class RankingController {
                     Long usuarioId = ((Number) fila[0]).longValue();
                     Long total = ((Number) fila[1]).longValue();
                     User usuario = usuarios.get(usuarioId);
-                    String nombre = usuario != null && usuario.getNombre() != null
-                            ? usuario.getNombre()
-                            : "Usuario";
+                    String nombre = usuario != null && usuario.getNombre() != null ? usuario.getNombre() : "Usuario";
                     return new RankingEntry(
                             usuarioId,
                             nombre,
