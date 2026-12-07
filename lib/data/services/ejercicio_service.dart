@@ -5,7 +5,7 @@ class EjercicioService {
   static String get baseUrl => ApiClient.baseUrl;
 
   /// Último error devuelto por el backend al sincronizar el catálogo.
-  static String ultimoError;
+  static String? ultimoError;
 
   static String _detalleError(Object error) {
     final texto = error.toString().replaceAll('Exception: ', '').trim();
@@ -17,7 +17,7 @@ class EjercicioService {
     try {
       final data = await ApiClient.get('/ejercicios');
       ultimoError = null;
-      return data is List  data : [];
+      return data is List ? data : [];
     } catch (e) {
       ultimoError = _detalleError(e);
       print('Error al obtener ejercicios: $e');
@@ -28,7 +28,7 @@ class EjercicioService {
   // POST: Guarda la pausa realizada asociada a usuario_id y ejercicio_id en la BD
   Future<Map<String, dynamic>?> registrarPausa({
     required int usuarioId,
-    int ejercicioId,
+    int? ejercicioId,
     required bool completada,
     String tipo = ActivityTypes.detectedExercise,
   }) async {

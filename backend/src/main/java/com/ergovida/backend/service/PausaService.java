@@ -87,7 +87,7 @@ public class PausaService {
 
     private void actualizarEstadisticas(Long usuarioId, LocalDate fecha, Integer duracionEjercicio) {
         int minutos = duracionEjercicio != null ? duracionEjercicio : 1;
-        Estadistica existente = estadisticaRepo.findByUsuarioIdAndFecha(usuarioId, fecha).orElse(null);
+        java.util.Optional<Estadistica> existenteOpt = estadisticaRepo.findByUsuarioIdAndFecha(usuarioId, fecha); Estadistica existente = existenteOpt == null ? null : existenteOpt.orElse(null);
         if (existente != null) {
             existente.setPausasRealizadas((existente.getPausasRealizadas() == null ? 0 : existente.getPausasRealizadas()) + 1);
             existente.setMinutosActivos((existente.getMinutosActivos() == null ? 0 : existente.getMinutosActivos()) + minutos);

@@ -63,7 +63,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
       final hoy = DateTime.now();
       final fechaHoy = '${hoy.year}-${hoy.month.toString().padLeft(2, '0')}-${hoy.day.toString().padLeft(2, '0')}';
       final planHoy = semana.isEmpty
-           PlanDia.vacio(fechaHoy, hoy.weekday)
+          ? PlanDia.vacio(fechaHoy, hoy.weekday)
           : semana.firstWhere((d) => d.fecha == fechaHoy, orElse: () => semana.first);
       setState(() {
         _estadisticas = resultados[0] as List<dynamic>;
@@ -99,7 +99,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
         fecha.day == otra.day;
   }
 
-  DateTime _parsearFecha(dynamic value) {
+  DateTime? _parsearFecha(dynamic value) {
     if (value == null) return null;
     return DateTime.tryParse(value.toString());
   }
@@ -157,8 +157,8 @@ class _UserStatsPageState extends State<UserStatsPage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textPrimary = isDark  Colors.white : brandText;
-    final textSecondary = isDark  const Color(0xFFCBD5E1) : brandMuted;
+    final textPrimary = isDark ? Colors.white : brandText;
+    final textSecondary = isDark ? const Color(0xFFCBD5E1) : brandMuted;
     final dias = _semanaActual();
     final obligatorias = _conteoPorDia(dias, obligatorias: true);
     final opcionales = _conteoPorDia(dias, obligatorias: false);
@@ -190,12 +190,12 @@ class _UserStatsPageState extends State<UserStatsPage> {
           suma + _asInt((item as Map<String, dynamic>)['completadas']),
     );
     final efectividad = total == 0
-         0
+        ? 0
         : ((completadas / total) * 100).round();
 
     return Scaffold(
       backgroundColor: isDark
-           const Color(0xFF0B1424)
+          ? const Color(0xFF0B1424)
           : const Color(0xFFEAF3F8),
       appBar: AppBar(
         title: Text(
@@ -218,9 +218,9 @@ class _UserStatsPageState extends State<UserStatsPage> {
         ],
       ),
       body: _cargando
-           const Center(child: CircularProgressIndicator(color: brandBlue))
+          ? const Center(child: CircularProgressIndicator(color: brandBlue))
           : _error != null
-           Center(
+          ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
@@ -365,7 +365,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
     final plan = _planHoy;
     final meta = plan.metaTotal;
     final estadoColor = plan.completo
-         const Color(0xFF15803D)
+        ? const Color(0xFF15803D)
         : (plan.estadoGeneral == 'NO_CUMPLIDO' ? const Color(0xFFCF3A3A) : brandBlue);
 
     return AppSurface(
@@ -392,7 +392,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
                     const SizedBox(height: 2),
                     Text(
                       plan.tieneMeta
-                           'Estado por día y por franja (según plan y hora del servidor).'
+                          ? 'Estado por día y por franja (según plan y hora del servidor).'
                           : 'Hoy no hay ejercicios asignados por la líder SST.',
                       style: TextStyle(color: textSecondary, fontSize: 12.5),
                     ),
@@ -407,7 +407,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    plan.completo  'Cumplido' : (plan.estadoGeneral == 'NO_CUMPLIDO' ? 'No cumplido' : 'Pendiente'),
+                    plan.completo ? 'Cumplido' : (plan.estadoGeneral == 'NO_CUMPLIDO' ? 'No cumplido' : 'Pendiente'),
                     style: TextStyle(color: estadoColor, fontSize: 11, fontWeight: FontWeight.w800),
                   ),
                 ),
@@ -475,11 +475,11 @@ class _UserStatsPageState extends State<UserStatsPage> {
 
   Widget _franjaDetalle(FranjaMetaDia franja, bool isDark, Color textPrimary, Color textSecondary) {
     final color = franja.completa
-         const Color(0xFF15803D)
-        : (franja.noCumplida  const Color(0xFFCF3A3A) : (franja.activa  brandBlue : brandMuted));
+        ? const Color(0xFF15803D)
+        : (franja.noCumplida ? const Color(0xFFCF3A3A) : (franja.activa ? brandBlue : brandMuted));
     final icon = franja.completa
-         Icons.check_circle_rounded
-        : (franja.noCumplida  Icons.cancel_rounded : Icons.schedule_rounded);
+        ? Icons.check_circle_rounded
+        : (franja.noCumplida ? Icons.cancel_rounded : Icons.schedule_rounded);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(10),
@@ -510,8 +510,8 @@ class _UserStatsPageState extends State<UserStatsPage> {
               padding: const EdgeInsets.only(bottom: 4),
               child: Row(
                 children: [
-                  Icon(ej.cumplido  Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                      size: 14, color: ej.cumplido  const Color(0xFF15803D) : textSecondary),
+                  Icon(ej.cumplido ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                      size: 14, color: ej.cumplido ? const Color(0xFF15803D) : textSecondary),
                   const SizedBox(width: 6),
                   Expanded(child: Text(ej.nombre, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: textPrimary, fontSize: 11.5))),
                   Text('${ej.realizado}/${ej.cantidad}', style: TextStyle(color: textSecondary, fontSize: 10.5, fontWeight: FontWeight.w700)),
@@ -545,7 +545,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
           Icon(icon, size: 16, color: color),
           const SizedBox(width: 8),
           Expanded(child: Text(nombre, style: TextStyle(color: textPrimary, fontSize: 12.5, fontWeight: FontWeight.w600))),
-          Text(dia.tieneMeta  '${dia.realizadoTotal}/${dia.metaTotal}' : '—', style: TextStyle(color: textSecondary, fontSize: 11, fontWeight: FontWeight.w700)),
+          Text(dia.tieneMeta ? '${dia.realizadoTotal}/${dia.metaTotal}' : '—', style: TextStyle(color: textSecondary, fontSize: 11, fontWeight: FontWeight.w700)),
           const SizedBox(width: 10),
           Container(
             width: 88,
@@ -646,12 +646,12 @@ class _UserStatsPageState extends State<UserStatsPage> {
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 color: seleccionado
-                     color.withValues(alpha: 0.10)
+                    ? color.withValues(alpha: 0.10)
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: seleccionado
-                       color.withValues(alpha: 0.35)
+                      ? color.withValues(alpha: 0.35)
                       : Colors.transparent,
                 ),
               ),
@@ -677,9 +677,9 @@ class _UserStatsPageState extends State<UserStatsPage> {
             Text(
               etiqueta,
               style: TextStyle(
-                color: esHoy  brandBlue : brandMuted,
+                color: esHoy ? brandBlue : brandMuted,
                 fontSize: 11,
-                fontWeight: esHoy  FontWeight.w800 : FontWeight.w600,
+                fontWeight: esHoy ? FontWeight.w800 : FontWeight.w600,
               ),
             ),
           ],
@@ -754,12 +754,12 @@ class _UserStatsPageState extends State<UserStatsPage> {
     required int totalDias,
   }) {
     final color = cumplioMetaSst
-         const Color(0xFF15803D)
+        ? const Color(0xFF15803D)
         : (totalObligatoriasSemana > 0
-               const Color(0xFFD97706)
+              ? const Color(0xFFD97706)
               : const Color(0xFF64748B));
     final etiqueta = cumplioMetaSst
-         'Completó'
+        ? 'Completó'
         : (totalObligatoriasSemana > 0 ? 'En progreso' : 'No completo');
 
     return AppSurface(
@@ -771,7 +771,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
             children: [
               IconBadge(
                 icon: cumplioMetaSst
-                     Icons.verified_rounded
+                    ? Icons.verified_rounded
                     : Icons.shield_moon_rounded,
                 color: color,
               ),

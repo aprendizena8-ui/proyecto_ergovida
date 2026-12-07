@@ -37,10 +37,10 @@ class PlanSemanalService {
   }
 
   /// Obtiene el plan para el editor (FIJO por defecto, o SEMANAL por fecha).
-  Future<PlanSemanal> obtener({DateTime fecha}) async {
+  Future<PlanSemanal> obtener({DateTime? fecha}) async {
     try {
       final query = fecha == null
-           ''
+          ? ''
           : '?fecha=${fecha.year}-${fecha.month.toString().padLeft(2, '0')}-${fecha.day.toString().padLeft(2, '0')}';
       final data = await ApiClient.get('/plan-semanal$query');
       if (data is Map<String, dynamic>) return PlanSemanal.fromJson(data);
@@ -52,7 +52,7 @@ class PlanSemanalService {
   /// Guarda plan. [dias] mapa diaSemana -> lista de ejercicios (con hora).
   Future<PlanSemanal> guardar({
     required String modo,
-    DateTime semanaInicio,
+    DateTime? semanaInicio,
     required Map<int, List<EjercicioPlanSemanal>> dias,
   }) async {
     final body = <String, dynamic>{
@@ -64,7 +64,7 @@ class PlanSemanalService {
         for (var dia = 1; dia <= 7; dia++)
           {
             'diaSemana': dia,
-            'ejercicios': (dias[dia]  const [])
+            'ejercicios': (dias[dia] ?? const [])
                 .map((e) => e.toJson())
                 .toList(),
           },

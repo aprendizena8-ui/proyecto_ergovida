@@ -14,13 +14,13 @@ import '../routines/routine_models.dart';
 
 class GuidedPausePage extends StatefulWidget {
   final int usuarioId;
-  final int ejercicioId;
-  final String nombre;
-  final int duracionMin;
-  final String descripcion;
-  final String categoria;
-  final RoutineAvatarKind avatarKind;
-  final Color avatarColor;
+  final int? ejercicioId;
+  final String? nombre;
+  final int? duracionMin;
+  final String? descripcion;
+  final String? categoria;
+  final RoutineAvatarKind? avatarKind;
+  final Color? avatarColor;
   final List<RoutinePaso> pasos;
   final String tipoActividad;
 
@@ -50,9 +50,9 @@ class _GuidedPausePageState extends State<GuidedPausePage>
 
   late final AnimationController _breathController;
 
-  Timer _timer;
+  Timer? _timer;
   List<_PauseExercise> _ejercicios = [];
-  _PauseExercise _seleccionado;
+  _PauseExercise? _seleccionado;
   bool _cargando = true;
   bool _corriendo = false;
   bool _terminado = false;
@@ -75,11 +75,11 @@ class _GuidedPausePageState extends State<GuidedPausePage>
     return widget.pasos.length - 1;
   }
 
-  RoutinePaso get _pasoSeleccionado =>
+  RoutinePaso? get _pasoSeleccionado =>
       widget.pasos.isEmpty ? null : widget.pasos[_pasoActual];
 
-  RoutineAvatarKind get _avatarKind =>
-      _pasoSeleccionado?.kind  widget.avatarKind;
+  RoutineAvatarKind? get _avatarKind =>
+      _pasoSeleccionado?.kind ?? widget.avatarKind;
 
   @override
   void initState() {
@@ -90,12 +90,12 @@ class _GuidedPausePageState extends State<GuidedPausePage>
     )..repeat(reverse: true);
 
     if (_tienePreset) {
-      final minutos = (widget.duracionMin  2).clamp(1, 30);
+      final minutos = (widget.duracionMin ?? 2).clamp(1, 30);
       _seleccionado = _PauseExercise(
         id: widget.ejercicioId ?? 0,
         nombre: widget.nombre!.trim(),
         descripcion:
-            widget.descripcion ?
+            widget.descripcion ??
             'Respira, estira y libera la tensión acumulada durante tu jornada.',
         categoria: widget.categoria ?? 'Bienestar',
         minutos: minutos,
@@ -124,17 +124,17 @@ class _GuidedPausePageState extends State<GuidedPausePage>
 
     for (final item in datos.whereType<Map>()) {
       final map = Map<String, dynamic>.from(item);
-      final nombre = (map['nombre']  '').toString().trim();
+      final nombre = (map['nombre'] ?? '').toString().trim();
       if (nombre.isEmpty) continue;
       final minutos = _asInt(map['duracion']);
       items.add(
         _PauseExercise(
           id: _asInt(map['id']),
           nombre: nombre,
-          descripcion: (map['descripcion']  '').toString(),
-          categoria: (map['categoria']  'Bienestar').toString(),
+          descripcion: (map['descripcion'] ?? '').toString(),
+          categoria: (map['categoria'] ?? 'Bienestar').toString(),
           minutos: minutos <= 0 ? 2 : minutos.clamp(1, 30),
-          icono: _iconoPara('${map['categoria']  ''}'),
+          icono: _iconoPara('${map['categoria'] ?? ''}'),
           color: _colorPara(items.length),
         ),
       );
@@ -194,8 +194,8 @@ class _GuidedPausePageState extends State<GuidedPausePage>
     ),
   ];
 
-  void _seleccionar(_PauseExercise ejercicio, {int minutos}) {
-    final duracion = (minutos  ejercicio.minutos).clamp(1, 30);
+  void _seleccionar(_PauseExercise ejercicio, {int? minutos}) {
+    final duracion = (minutos ?? ejercicio.minutos).clamp(1, 30);
     setState(() {
       _seleccionado = ejercicio.copyWith(minutos: duracion);
       _minutosSesion = duracion;
@@ -240,7 +240,7 @@ class _GuidedPausePageState extends State<GuidedPausePage>
     });
   }
 
-  String _mensajeRegistro;
+  String? _mensajeRegistro;
 
   Future<void> _finalizar() async {
     final ejercicio = _seleccionado;
@@ -254,10 +254,10 @@ class _GuidedPausePageState extends State<GuidedPausePage>
       final esDetectado = ejercicio.id > 0;
       final resultado = await _pausaService.registrarPausa(
         usuarioId: widget.usuarioId,
-        ejercicioId: esDetectado  ejercicio.id : null,
+        ejercicioId: esDetectado ? ejercicio.id : null,
         completada: true,
         tipo: esDetectado
-             ActivityTypes.detectedExercise
+            ? ActivityTypes.detectedExercise
             : widget.tipoActividad,
       );
       await _wellnessService.recordSession(
@@ -265,11 +265,11 @@ class _GuidedPausePageState extends State<GuidedPausePage>
         userId: widget.usuarioId,
       );
       _mensajeRegistro = !resultado.ok
-           'No se pudo registrar la pausa. Revisa tu conexión.'
+          ? 'No se pudo registrar la pausa. Revisa tu conexión.'
           : (resultado.practicaLibre
-               'Práctica libre registrada: no cuenta para SST. Sí cuenta para tus logros y estadísticas personales.'
+              ? 'Práctica libre registrada: no cuenta para SST. Sí cuenta para tus logros y estadísticas personales.'
               : (resultado.cuentaSst
-                   'Ejercicio registrado y contado para la meta SST de esta franja.'
+                  ? 'Ejercicio registrado y contado para la meta SST de esta franja.'
                   : 'Actividad registrada en tus estadísticas personales.'));
     }
 
@@ -326,11 +326,11 @@ class _GuidedPausePageState extends State<GuidedPausePage>
         child: SafeArea(
           top: false,
           child: _cargando
-               const Center(
+              ? const Center(
                   child: CircularProgressIndicator(color: AppPalette.teal),
                 )
               : _seleccionado == null
-               _vistaSeleccion()
+              ? _vistaSeleccion()
               : _vistaSesion(_seleccionado!),
         ),
       ),
@@ -346,7 +346,7 @@ class _GuidedPausePageState extends State<GuidedPausePage>
           'Elige tu pausa',
           style: TextStyle(
             color: Colors.white,
-            fontSize: AppResponsive.isCompact(context)  26 : 30,
+            fontSize: AppResponsive.isCompact(context) ? 26 : 30,
             fontWeight: FontWeight.w800,
             letterSpacing: -0.8,
           ),
@@ -518,10 +518,10 @@ class _GuidedPausePageState extends State<GuidedPausePage>
           ),
         const SizedBox(height: 4),
         Text(
-          _terminado  '¡Listo!' : _tiempoTexto,
+          _terminado ? '¡Listo!' : _tiempoTexto,
           style: TextStyle(
             color: Colors.white,
-            fontSize: _terminado  30 : 42,
+            fontSize: _terminado ? 30 : 42,
             fontWeight: FontWeight.w800,
             letterSpacing: -1.4,
           ),
@@ -582,7 +582,7 @@ class _GuidedPausePageState extends State<GuidedPausePage>
             ),
             TextButton(
               onPressed: _corriendo || _terminado
-                   null
+                  ? null
                   : () => setState(() => _seleccionado = null),
               child: Text(
                 'Cambiar',
@@ -643,7 +643,7 @@ class _GuidedPausePageState extends State<GuidedPausePage>
                       value: _progreso,
                       size: ringSize,
                       strokeWidth: size < 260 ? 9 : 12,
-                      color: _terminado  AppPalette.teal : AppPalette.cyan,
+                      color: _terminado ? AppPalette.teal : AppPalette.cyan,
                       trackColor: Colors.white.withValues(alpha: 0.1),
                       center: center,
                     ),
@@ -716,10 +716,10 @@ class _GuidedPausePageState extends State<GuidedPausePage>
   Widget _avatarGuia() {
     final kind = _avatarKind!;
     final paso = _pasoSeleccionado;
-    final color = widget.avatarColor  AppPalette.teal;
+    final color = widget.avatarColor ?? AppPalette.teal;
     final lineColor = Color.lerp(color, Colors.white, 0.38)!;
     final compact = AppResponsive.isCompact(context);
-    final avatarWidth = compact  72.0 : 104.0;
+    final avatarWidth = compact ? 72.0 : 104.0;
     final avatarHeight = avatarWidth * 126 / 104;
 
     return Container(
@@ -764,7 +764,7 @@ class _GuidedPausePageState extends State<GuidedPausePage>
               children: [
                 Text(
                   paso == null
-                       'SIGUE AL AVATAR'
+                      ? 'SIGUE AL AVATAR'
                       : 'PASO ${_pasoActual + 1} DE ${widget.pasos.length}',
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.58),
@@ -775,7 +775,7 @@ class _GuidedPausePageState extends State<GuidedPausePage>
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  paso?.nombre  kind.label,
+                  paso?.nombre ?? kind.label,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 17,
@@ -785,7 +785,7 @@ class _GuidedPausePageState extends State<GuidedPausePage>
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  paso?.detalle ?
+                  paso?.detalle ??
                       'El avatar repite el movimiento. Copia el ritmo y mantén una postura cómoda.',
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.72),
@@ -840,12 +840,12 @@ class _GuidedPausePageState extends State<GuidedPausePage>
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
               color: activo
-                   AppPalette.teal.withValues(alpha: 0.22)
+                  ? AppPalette.teal.withValues(alpha: 0.22)
                   : Colors.white.withValues(alpha: 0.05),
               borderRadius: BorderRadius.circular(AppRadii.pill),
               border: Border.all(
                 color: activo
-                     AppPalette.teal.withValues(alpha: 0.65)
+                    ? AppPalette.teal.withValues(alpha: 0.65)
                     : Colors.white.withValues(alpha: 0.10),
               ),
             ),
@@ -853,19 +853,19 @@ class _GuidedPausePageState extends State<GuidedPausePage>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  completado  Icons.check_rounded : Icons.play_arrow_rounded,
+                  completado ? Icons.check_rounded : Icons.play_arrow_rounded,
                   size: 12,
                   color: activo || completado
-                       AppPalette.teal
+                      ? AppPalette.teal
                       : Colors.white54,
                 ),
                 const SizedBox(width: 5),
                 Text(
                   paso.nombre,
                   style: TextStyle(
-                    color: activo  Colors.white : Colors.white70,
+                    color: activo ? Colors.white : Colors.white70,
                     fontSize: 11,
-                    fontWeight: activo  FontWeight.w800 : FontWeight.w600,
+                    fontWeight: activo ? FontWeight.w800 : FontWeight.w600,
                   ),
                 ),
               ],
@@ -880,9 +880,9 @@ class _GuidedPausePageState extends State<GuidedPausePage>
     return Column(
       children: [
         GradientButton(
-          label: _corriendo  'Pausar' : 'Iniciar pausa',
-          icon: _corriendo  Icons.pause_rounded : Icons.play_arrow_rounded,
-          onPressed: _corriendo  _pausar : _iniciar,
+          label: _corriendo ? 'Pausar' : 'Iniciar pausa',
+          icon: _corriendo ? Icons.pause_rounded : Icons.play_arrow_rounded,
+          onPressed: _corriendo ? _pausar : _iniciar,
           gradient: const LinearGradient(
             colors: [AppPalette.blue, AppPalette.teal],
           ),
@@ -979,9 +979,9 @@ class _GuidedPausePageState extends State<GuidedPausePage>
               Expanded(
                 child: Text(
                   _registrando
-                       'Registrando tu pausa...'
+                      ? 'Registrando tu pausa...'
                       : widget.usuarioId > 0
-                       'Pausa guardada en tu progreso. ¡Buen trabajo!'
+                      ? 'Pausa guardada en tu progreso. ¡Buen trabajo!'
                       : 'Pausa completada. Inicia sesión para guardar tu progreso.',
                   style: const TextStyle(
                     color: Colors.white,
@@ -1094,13 +1094,13 @@ class _PauseExercise {
     required this.color,
   });
 
-  _PauseExercise copyWith({int minutos}) {
+  _PauseExercise copyWith({int? minutos}) {
     return _PauseExercise(
       id: id,
       nombre: nombre,
       descripcion: descripcion,
       categoria: categoria,
-      minutos: minutos  this.minutos,
+      minutos: minutos ?? this.minutos,
       icono: icono,
       color: color,
     );
