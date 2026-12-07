@@ -55,7 +55,7 @@ public class EmailService {
         restTemplate.postForObject(url, request, String.class);
     }
 
-    public void enviarCodigoVerificacion(String destinatario, String codigo) {
+        public void enviarCodigoVerificacion(String destinatario, String codigo) {
         String texto = "¡Hola!\n\n" +
             "Tu código de verificación es: " + codigo + "\n\n" +
             "Ingrésalo en la app para continuar.\n" +
@@ -90,7 +90,7 @@ public class EmailService {
         enviarPorBrevo(destinatario, "ErgoVida - Recordatorio de bienestar", texto);
     }
 
-    public void enviarCorreoPrueba(List<String> destinatarios, String solicitante) {
+public void enviarCorreoPrueba(List<String> destinatarios, String solicitante) {
         String fecha = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
         String texto = "Hola.\n\n" +
             "Este es un correo de prueba enviado desde ErgoVida por " + valorSeguro(solicitante) + " el " + fecha + ".\n\n" +

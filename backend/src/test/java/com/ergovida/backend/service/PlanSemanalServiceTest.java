@@ -111,7 +111,7 @@ class PlanSemanalServiceTest {
         when(planEjercicioRepository.findByPlanIdOrderByDiaSemanaAscOrdenAscIdAsc(1L)).thenReturn(List.of(pe));
         when(ejercicioRepository.findAllById(any())).thenReturn(List.of(ejercicio(10L, "Cuello")));
 
-        // Solo 1 de 2 y ya pasÃƒÂ³ la franja (consultamos un dÃƒÂ­a pasado)
+        // Solo 1 de 2 y ya pasó la franja (consultamos un día pasado)
         when(pausaRepository.findByUsuarioId(1L)).thenReturn(List.of(
                 pausaSst(1L, 10L, LUNES.atTime(14, 10), 100L)
         ));
@@ -124,7 +124,7 @@ class PlanSemanalServiceTest {
         assertFalse(franja.activa());
         assertFalse(resultado.completo());
 
-        // Intento de registrar despuÃƒÂ©s de la franja: servidor no lo cuenta para SST
+        // Intento de registrar después de la franja: servidor no lo cuenta para SST
         assertFalse(service.evaluarRegistroSst(1L, 10L, LUNES.atTime(16, 0)).cuentaSst());
     }
 

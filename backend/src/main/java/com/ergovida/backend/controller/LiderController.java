@@ -82,9 +82,7 @@ public class LiderController {
             PlanDiaDTO planHoy = planSemanalService.progresoDia(
                     usuario.getId(),
                     PlanSemanalResolver.hoyBogota());
-            boolean completo = planHoy.hayPlan()
-                    ? planHoy.completo()
-                    : ejerciciosDetectados > 0;
+            boolean completo = planHoy.hayPlan() ? planHoy.completo() : ejerciciosDetectados > 0;
 
             resultado.add(new UsuarioEstadisticaDTO(
                     usuario.getId(),

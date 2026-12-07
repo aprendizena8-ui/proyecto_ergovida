@@ -134,9 +134,7 @@ public class SolicitudAyudaController {
     }
 
     private static String normalizarEstado(String estado) {
-        String valor = estado == null
-                ? ""
-                : estado.trim().toUpperCase(Locale.ROOT);
+        String valor = estado == null ? "" : estado.trim().toUpperCase(Locale.ROOT);
         if (!SolicitudAyuda.ESTADO_PENDIENTE.equals(valor)
                 && !SolicitudAyuda.ESTADO_RESUELTA.equals(valor)) {
             throw new ResponseStatusException(
@@ -151,8 +149,6 @@ public class SolicitudAyudaController {
             return "";
         }
         String limpio = valor.trim();
-        return limpio.length() > maximo
-                ? limpio.substring(0, maximo)
-                : limpio;
+        return limpio.length() > maximo ? limpio.substring(0, maximo) : limpio;
     }
 }

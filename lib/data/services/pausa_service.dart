@@ -1,4 +1,4 @@
-﻿import '../../core/constants/activity_types.dart';
+import '../../core/constants/activity_types.dart';
 import 'api_client.dart';
 
 class ResultadoRegistroPausa {

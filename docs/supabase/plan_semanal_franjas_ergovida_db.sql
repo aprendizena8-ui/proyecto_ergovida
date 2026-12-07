@@ -1,4 +1,4 @@
-﻿-- ============================================================================
+-- ============================================================================
 -- ErgoVida · Franjas horarias del plan semanal (ergovida_db)
 --
 -- Ejecutar completo en el SQL Editor de Supabase.
@@ -70,7 +70,7 @@ create index if not exists plan_ejercicios_recordatorio_idx
     on ergovida_db.plan_ejercicios (recordatorio_global_id);
 
 -- ----------------------------------------------------------------------------
--- 2. pausas_realizadas: ¿contó para SST? y asignación de plan
+-- 2. pausas_realizadas: ¿contó para SST y asignación de plan
 -- ----------------------------------------------------------------------------
 alter table ergovida_db.pausas_realizadas
     add column if not exists cuenta_sst boolean not null default false;

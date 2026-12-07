@@ -41,9 +41,7 @@ public class AppErrorController {
         String mensaje = limpiar(body.get("mensaje"), 2000, "Error sin mensaje");
         String stack = limpiar(body.get("stack"), 4000, "");
 
-        String detalle = stack.isEmpty()
-                ? mensaje
-                : mensaje + "\n\n" + stack;
+        String detalle = stack.isEmpty() ? mensaje : mensaje + "\n\n" + stack;
 
         try {
             alertaErrorService.registrarError(
@@ -79,8 +77,8 @@ public class AppErrorController {
         if (limpio.isEmpty()) {
             return defecto;
         }
-        return limpio.length() > maximo
-                ? limpio.substring(0, maximo)
+        return limpio.length() > maximo ?
+                 limpio.substring(0, maximo)
                 : limpio;
     }
 

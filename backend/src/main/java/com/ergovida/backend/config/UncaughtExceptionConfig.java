@@ -34,9 +34,7 @@ public class UncaughtExceptionConfig implements ApplicationRunner {
                 alertaErrorService.registrarError(
                         error.getClass().getSimpleName(),
                         modulo,
-                        error.getMessage() == null
-                                ? "Error sin mensaje"
-                                : error.getMessage(),
+                        error.getMessage() == null ? "Error sin mensaje" : error.getMessage(),
                         error,
                         "servidor");
             } catch (Exception alertaError) {

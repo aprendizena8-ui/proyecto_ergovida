@@ -39,7 +39,7 @@ public class PausaService {
     @Transactional
     public PausaRealizada registrar(PausaRequest request) {
         if (request == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Solicitud invÃƒÂ¡lida");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Solicitud inválida");
         }
         if (request.usuarioId() == null || request.usuarioId() <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "usuarioId es obligatorio");
@@ -55,7 +55,7 @@ public class PausaService {
 
         String tipo = TiposActividad.normalizar(request.tipo());
         boolean completada = Boolean.TRUE.equals(request.completada());
-        // La hora siempre la define el servidor en BogotÃƒÂ¡ (nunca el cliente).
+        // La hora siempre la define el servidor en Bogotá (nunca el cliente).
         LocalDateTime ahoraBogota = ZonedDateTime.now(ZONA_BOGOTA).toLocalDateTime();
 
         boolean cuentaSst = false;

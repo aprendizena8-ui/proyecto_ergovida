@@ -159,9 +159,7 @@ public class AdminAlertaController {
     }
 
     private static String normalizarCorreo(String correo) {
-        return correo == null
-                ? ""
-                : correo.trim().toLowerCase(Locale.ROOT);
+        return correo == null ? "" : correo.trim().toLowerCase(Locale.ROOT);
     }
 
     private static String limpiar(String valor, int maximo) {
@@ -169,8 +167,8 @@ public class AdminAlertaController {
             return null;
         }
         String limpio = valor.trim();
-        return limpio.length() > maximo
-                ? limpio.substring(0, maximo)
+        return limpio.length() > maximo ?
+                 limpio.substring(0, maximo)
                 : limpio;
     }
 }

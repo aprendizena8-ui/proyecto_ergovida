@@ -49,9 +49,7 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity.status(estado).body(respuesta(
                 estado,
-                error.getReason() == null
-                        ? estado.getReasonPhrase()
-                        : error.getReason()));
+                error.getReason() == null ? estado.getReasonPhrase() : error.getReason()));
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
@@ -71,9 +69,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> manejarSolicitudInvalida(
             Exception error) {
 
-        HttpStatus estado = error instanceof HttpRequestMethodNotSupportedException
-                ? HttpStatus.METHOD_NOT_ALLOWED
-                : HttpStatus.BAD_REQUEST;
+        HttpStatus estado = error instanceof HttpRequestMethodNotSupportedException ? HttpStatus.METHOD_NOT_ALLOWED : HttpStatus.BAD_REQUEST;
 
         return ResponseEntity.status(estado).body(respuesta(
                 estado,
@@ -117,9 +113,7 @@ public class GlobalExceptionHandler {
             alertaErrorService.registrarError(
                     error.getClass().getSimpleName(),
                     request.getMethod() + " " + request.getRequestURI(),
-                    error.getMessage() == null
-                            ? "Error sin mensaje"
-                            : error.getMessage(),
+                    error.getMessage() == null ? "Error sin mensaje" : error.getMessage(),
                     error,
                     origenIp(request));
         } catch (Exception alertaError) {

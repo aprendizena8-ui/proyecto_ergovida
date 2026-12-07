@@ -1,4 +1,4 @@
-﻿# Informe de Rendimiento e Implantación - ErgoVida
+# Informe de Rendimiento e Implantación - ErgoVida
 
 ## 1. Introducción
 Este informe detalla los resultados de las pruebas de rendimiento y las pautas de implantación para el sistema ErgoVida, desarrollado como parte de las evidencias del programa ADSO en el SENA.

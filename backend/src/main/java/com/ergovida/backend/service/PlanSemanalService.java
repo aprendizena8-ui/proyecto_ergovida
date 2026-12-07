@@ -79,9 +79,7 @@ public class PlanSemanalService {
         LocalDate dia = fecha == null ? PlanSemanalResolver.hoyBogota() : fecha;
         LocalDateTime ahora = PlanSemanalResolver.ahoraBogota();
         PlanSemanal plan = planVigente(dia);
-        List<PlanEjercicio> asignados = plan == null
-                ? List.of()
-                : planEjercicioRepository.findByPlanIdOrderByDiaSemanaAscOrdenAscIdAsc(plan.getId());
+        List<PlanEjercicio> asignados = plan == null ? List.of() : planEjercicioRepository.findByPlanIdOrderByDiaSemanaAscOrdenAscIdAsc(plan.getId());
 
         int diaIso = PlanSemanalResolver.diaSemanaIso(dia);
         List<PlanEjercicio> delDia = asignados.stream()
@@ -295,18 +293,14 @@ public class PlanSemanalService {
         List<PlanDiaDTO.FranjaDiaDTO> franjas = new ArrayList<>();
         for (Map.Entry<String, List<PlanEjercicio>> entry : porHora.entrySet()) {
             LocalTime hora = LocalTime.parse(entry.getKey());
-            int duracionMinutos = entry.getValue().stream()
-                    .map(this::duracion)
-                    .max(Integer::compareTo)
+            int duracionMinutos = entry.getValue().stream().map(this::duracion).max(Integer::compareTo)
                     .orElse(DURACION_FRANJA_DEFECTO);
             LocalDateTime inicio = LocalDateTime.of(dia, hora);
             LocalDateTime fin = inicio.plusMinutes(duracionMinutos);
 
             boolean activa = !ahora.isBefore(inicio) && ahora.isBefore(fin);
             boolean vencida = !ahora.isBefore(fin);
-            int segundosRestantes = activa
-                    ? (int) Math.max(0, java.time.Duration.between(ahora, fin).getSeconds())
-                    : 0;
+            int segundosRestantes = activa ? (int) Math.max(0, java.time.Duration.between(ahora, fin).getSeconds()) : 0;
 
             List<PlanDiaDTO.EjercicioDiaDTO> ejercicios = new ArrayList<>();
             int metaTotal = 0;

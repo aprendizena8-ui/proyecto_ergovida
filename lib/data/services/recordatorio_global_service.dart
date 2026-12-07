@@ -1,4 +1,4 @@
-﻿import '../models/recordatorio_global_model.dart';
+import '../models/recordatorio_global_model.dart';
 import 'api_client.dart';
 
 class RecordatorioGlobalService {
