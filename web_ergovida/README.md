@@ -13,7 +13,7 @@ const SITE_URL = 'https://ejemplo.com/ergovida/';
 ```
 
 ### APK en Google Drive
-Ya hay un APK compilado en `descargas/ErgoVida-v1.0.0-release.apk` (**154,1 MB**, SHA-256 `7916DBC2BB769E1204CC6B38F01BB3CBB1BD0866DB4584D75812DA70F00F9E39`, compilado el 28/11/2026). Está compilado para **Android arm64** (la mayoría de los celulares actuales), incluye la corrección del arranque en Android (pantalla negra), la gráfica semanal de pausas del panel SST con metas personalizables y los recordatorios como notificaciones reales del celular (programadas localmente y, si el servidor lo tiene activo, también push FCM). No lo subas a la landing: el botón debe apuntar a Drive.
+Ya hay un APK compilado en `descargas/ErgoVida-v1.0.1-release.apk` (**154,3 MB**, SHA-256 `715EF3940B83594B759CB9A9C5848ABF9E787386918FA6B3867B8EDEB032B930`, compilado el 09/12/2026). Versión `1.0.1+2` (el `versionCode` 2 permite instalarlo encima del APK anterior). Incluye las franjas asignadas del plan semanal (a la hora de la franja solo se muestran y completan los ejercicios asignados), la corrección al guardar planes con varios ejercicios en la misma hora y la eliminación/edición de recordatorios en uso con confirmación. Mantiene la corrección del arranque en Android (pantalla negra), la gráfica semanal de pausas del panel SST con metas personalizables y los recordatorios como notificaciones reales del celular (programadas localmente y, si el servidor lo tiene activo, también push FCM). No lo subas a la landing: el botón debe apuntar a Drive.
 
 1. Sube el APK a Drive.
 2. Clic derecho → **Compartir** → **Cualquier persona con el enlace puede verlo** → copiar enlace.
