@@ -538,7 +538,7 @@ class _LeaderPageState extends State<LeaderPage>
           ),
           const SizedBox(height: 6),
           Text(
-            'Configura las horas en que la app notificará a los usuarios. Si un recordatorio ya tiene ejercicios asignados en el plan, deberás reasignarlos antes de cambiarlo o eliminarlo.',
+            'Configura las horas en que la app notificará a los usuarios. Si un recordatorio ya tiene ejercicios asignados en el plan, podrás confirmar que también se quiten esas franjas al cambiarlo o eliminarlo.',
             style: TextStyle(color: textSecondary, height: 1.4),
           ),
           const SizedBox(height: 18),
