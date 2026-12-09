@@ -14,6 +14,10 @@ class NotificacionProgramada {
   /// Días ISO (1 = lunes ... 7 = domingo). Vacío significa todos los días.
   final Set<int> dias;
 
+  /// Datos que se entregan al tocar la notificación. Para las franjas del
+  /// Líder SST se usa el formato `franja:HH:mm`.
+  final String payload;
+
   const NotificacionProgramada({
     required this.id,
     required this.titulo,
@@ -21,6 +25,7 @@ class NotificacionProgramada {
     required this.hour,
     required this.minute,
     this.dias = const <int>{},
+    this.payload = 'recordatorio',
   });
 }
 
@@ -33,6 +38,31 @@ class LocalNotificationService {
   LocalNotificationService._();
 
   static final LocalNotificationService instance = LocalNotificationService._();
+
+  /// Handler que registra la app para abrir la pantalla correspondiente al
+  /// tocar una notificación. Si aún no hay handler, el payload se conserva
+  /// hasta que la pantalla principal se suscriba.
+  static void Function(String payload)? onTap;
+  static String? _payloadPendiente;
+
+  static void registrarTapHandler(void Function(String payload)? handler) {
+    onTap = handler;
+    final pendiente = _payloadPendiente;
+    if (handler != null && pendiente != null) {
+      _payloadPendiente = null;
+      handler(pendiente);
+    }
+  }
+
+  static void _entregarPayload(String payload) {
+    if (payload.isEmpty) return;
+    final handler = onTap;
+    if (handler != null) {
+      handler(payload);
+    } else {
+      _payloadPendiente = payload;
+    }
+  }
 
   static const String canalId = 'recordatorios_ergovida';
   static const String canalNombre = 'Recordatorios ErgoVida';
@@ -65,9 +95,21 @@ class LocalNotificationService {
           iOS: DarwinInitializationSettings(),
         ),
         onDidReceiveNotificationResponse: (respuesta) {
-          debugPrint('Notificación abierta: ${respuesta.payload ?? ''}');
+          final payload = respuesta.payload ?? '';
+          debugPrint('Notificación abierta: $payload');
+          _entregarPayload(payload);
         },
       );
+
+      try {
+        final lanzamiento = await _plugin.getNotificationAppLaunchDetails();
+        final payload = lanzamiento?.notificationResponse?.payload;
+        if (lanzamiento?.didNotificationLaunchApp == true && payload != null) {
+          _entregarPayload(payload);
+        }
+      } catch (error) {
+        debugPrint('No se pudo leer la notificación de lanzamiento: $error');
+      }
 
       await _crearCanal();
       await _pedirPermisos();
@@ -128,7 +170,7 @@ class LocalNotificationService {
         .map(
           (aviso) =>
               '${aviso.id}:${aviso.hour}:${aviso.minute}:'
-              '${aviso.dias.toList()..sort()}',
+              '${aviso.dias.toList()..sort()}:${aviso.payload}',
         )
         .join('|');
     if (firma == _firma) return;
@@ -180,7 +222,7 @@ class LocalNotificationService {
             notificationDetails: notificationDetails,
             androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
             matchDateTimeComponents: componentes,
-            payload: 'recordatorio',
+            payload: aviso.payload,
           );
         } catch (_) {
           // Android 12+ puede negar las alarmas exactas; con alarma inexacta
@@ -193,7 +235,7 @@ class LocalNotificationService {
             notificationDetails: notificationDetails,
             androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
             matchDateTimeComponents: componentes,
-            payload: 'recordatorio',
+            payload: aviso.payload,
           );
         }
       }

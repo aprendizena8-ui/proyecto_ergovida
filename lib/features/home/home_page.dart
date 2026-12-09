@@ -9,6 +9,7 @@ import '../../data/services/auth_service.dart';
 import '../../data/services/desktop_notification_service.dart';
 import '../../data/services/ejercicio_service.dart';
 import '../../data/services/estadisticas_service.dart';
+import '../../data/services/local_notification_service.dart';
 import '../../data/services/pausa_service.dart';
 import '../../data/services/plan_semanal_service.dart';
 import '../../data/services/push_service.dart';
@@ -78,11 +79,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return local > _racha ? local : _racha;
   }
 
+  /// Franja horaria que está transcurriendo ahora mismo y aún no se completa.
+  FranjaMetaDia? get _franjaActiva {
+    final plan = _planHoy;
+    if (plan == null || !plan.hayPlan) return null;
+    for (final franja in plan.franjas) {
+      if (franja.activa && !franja.completa) return franja;
+    }
+    return null;
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _usuario = widget.usuario ?? AuthService.currentUser;
+    ReminderService.onAbrirFranja = _abrirFranjaPorHora;
+    LocalNotificationService.registrarTapHandler(_alTocarNotificacion);
     final usuario = _usuario;
     if (usuario != null && usuario.id > 0) {
       ReminderService.instance.start(usuario);
@@ -94,6 +107,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (ReminderService.onAbrirFranja == _abrirFranjaPorHora) {
+      ReminderService.onAbrirFranja = null;
+    }
+    if (LocalNotificationService.onTap == _alTocarNotificacion) {
+      LocalNotificationService.registrarTapHandler(null);
+    }
     ReminderService.instance.stop();
     super.dispose();
   }
@@ -242,6 +261,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (mounted) {
       setState(() {});
       _cargarResumen();
+    }
+  }
+
+  Future<void> _abrirFranja(FranjaMetaDia franja) async {
+    await _abrir(
+      ExercisesPage(usuarioId: _usuarioId, horaFranja: franja.hora),
+    );
+  }
+
+  void _abrirFranjaPorHora(String hora) {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _abrir(ExercisesPage(usuarioId: _usuarioId, horaFranja: hora));
+    });
+  }
+
+  void _alTocarNotificacion(String payload) {
+    const prefijo = 'franja:';
+    if (payload.startsWith(prefijo)) {
+      _abrirFranjaPorHora(payload.substring(prefijo.length));
     }
   }
 
@@ -396,6 +436,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final textSecondary = isDark ? const Color(0xFFCBD5E1) : brandMuted;
     final plan = _planHoy;
     final hayPlan = plan != null && plan.hayPlan;
+    final franjaActiva = _franjaActiva;
 
     if (!hayPlan) {
       return AppSurface(
@@ -458,6 +499,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 6),
           Text('${plan.realizadoTotal} de ${plan.metaTotal} hechos hoy (SST)', style: TextStyle(color: textSecondary, fontSize: 11.5, fontWeight: FontWeight.w600)),
+          if (franjaActiva != null) ...[
+            const SizedBox(height: 12),
+            _franjaAhoraCard(franjaActiva, isDark, textPrimary, textSecondary),
+          ],
           const SizedBox(height: 12),
           for (final franja in plan.franjas) ...[
             _franjaHomeCard(franja, isDark, textPrimary, textSecondary),
@@ -491,16 +536,88 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
+  String _horaLabel(String hora) {
+    final p = hora.split(':');
+    if (p.length < 2) return hora;
+    final h = int.tryParse(p[0]) ?? 0;
+    final m = int.tryParse(p[1]) ?? 0;
+    final suf = h >= 12 ? 'p. m.' : 'a. m.';
+    final h12 = h % 12 == 0 ? 12 : h % 12;
+    return '$h12:${m.toString().padLeft(2, '0')} $suf';
+  }
+
+  Widget _franjaAhoraCard(
+    FranjaMetaDia franja,
+    bool isDark,
+    Color textPrimary,
+    Color textSecondary,
+  ) {
+    final mm = (franja.segundosRestantes ~/ 60).toString().padLeft(2, '0');
+    final ss = (franja.segundosRestantes % 60).toString().padLeft(2, '0');
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            AppPalette.blue.withValues(alpha: 0.16),
+            AppPalette.teal.withValues(alpha: 0.10),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppPalette.blue.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.notifications_active_rounded,
+                color: AppPalette.blue,
+                size: 18,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Es la hora de tu pausa asignada · ${_horaLabel(franja.hora)}',
+                  style: TextStyle(
+                    color: textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Tu Líder SST asignó ${franja.metaTotal} ejercicio(s) para esta franja. '
+            'Quedan $mm:$ss para completarlos; solo dentro de este horario cuentan para SST.',
+            style: TextStyle(color: textSecondary, fontSize: 11.5, height: 1.35),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: () => _abrirFranja(franja),
+              icon: const Icon(Icons.play_arrow_rounded, size: 18),
+              label: const Text('Hacer mis ejercicios ahora'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppPalette.blue,
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _franjaHomeCard(FranjaMetaDia franja, bool isDark, Color textPrimary, Color textSecondary) {
     final color = franja.completa ? const Color(0xFF15803D) : (franja.noCumplida ? const Color(0xFFCF3A3A) : (franja.activa ? AppPalette.blue : brandMuted));
     final mm = (franja.segundosRestantes ~/ 60).toString().padLeft(2, '0');
     final ss = (franja.segundosRestantes % 60).toString().padLeft(2, '0');
-    String horaLabel(String hora) {
-      final p = hora.split(':'); if (p.length < 2) return hora;
-      final h = int.tryParse(p[0]) ?? 0; final m = int.tryParse(p[1]) ?? 0;
-      final suf = h >= 12 ? 'p. m.' : 'a. m.'; final h12 = h % 12 == 0 ? 12 : h % 12;
-      return '$h12:${m.toString().padLeft(2, '0')} $suf';
-    }
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(10),
@@ -509,7 +626,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         Row(children: [
           Icon(franja.completa ? Icons.check_circle_rounded : (franja.noCumplida ? Icons.cancel_rounded : Icons.schedule_rounded), size: 16, color: color),
           const SizedBox(width: 6),
-          Expanded(child: Text('${horaLabel(franja.hora)} · ${franja.duracionMinutos} min', style: TextStyle(color: textPrimary, fontSize: 12, fontWeight: FontWeight.w800))),
+          Expanded(child: Text('${_horaLabel(franja.hora)} · ${franja.duracionMinutos} min', style: TextStyle(color: textPrimary, fontSize: 12, fontWeight: FontWeight.w800))),
           Text(franja.estadoLabel, style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w800)),
         ]),
         if (franja.activa) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Tiempo restante: $mm:$ss', style: const TextStyle(color: AppPalette.blue, fontSize: 11, fontWeight: FontWeight.w700))),
@@ -525,6 +642,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               Text('${ejercicio.realizado} de ${ejercicio.cantidad}', style: TextStyle(color: ejercicio.cumplido ? const Color(0xFF15803D) : textSecondary, fontSize: 10.5, fontWeight: FontWeight.w700)),
             ]),
           ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: () => _abrirFranja(franja),
+            icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+            label: Text(
+              franja.completa ? 'Ver ejercicios' : 'Ver mis ejercicios',
+            ),
+          ),
+        ),
       ]),
     );
   }

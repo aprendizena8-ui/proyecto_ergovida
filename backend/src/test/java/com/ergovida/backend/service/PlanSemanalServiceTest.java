@@ -202,6 +202,31 @@ class PlanSemanalServiceTest {
     }
 
     @Test
+    void aceptaLaMismaFranjaConDuracionesDistintas() {
+        when(ejercicioRepository.findAll()).thenReturn(List.of(ejercicio(10L, "Cuello"), ejercicio(20L, "Hombros")));
+        when(recordatorioRepository.findByActivoTrueOrderByHoraAsc())
+                .thenReturn(List.of(recordatorio(5L, LocalTime.of(14, 0), "1")));
+        PlanSemanal guardado = planFijo(7L);
+        when(planRepository.save(any(PlanSemanal.class))).thenReturn(guardado);
+        when(planEjercicioRepository.saveAll(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(planRepository.findByActivoTrueOrderByVigenteDesdeDescIdDesc()).thenReturn(List.of(guardado));
+        PlanEjercicio pe = planEj(200L, 7L, 1, 10L, 4, 0, LocalTime.of(14, 0), 60);
+        when(planEjercicioRepository.findByPlanIdOrderByDiaSemanaAscOrdenAscIdAsc(7L)).thenReturn(List.of(pe));
+        when(ejercicioRepository.findAllById(any())).thenReturn(List.of(ejercicio(10L, "Cuello")));
+
+        // Dos ejercicios en la MISMA franja (14:00) con duraciones distintas:
+        // la franja usa la mayor, así que no hay solapamiento real.
+        PlanSemanalRequest request = new PlanSemanalRequest(
+                PlanSemanal.MODO_FIJO,
+                null,
+                List.of(new PlanSemanalRequest.DiaRequest(1, List.of(
+                        new PlanSemanalRequest.EjercicioRequest(10L, 4, "14:00", 60, 5L),
+                        new PlanSemanalRequest.EjercicioRequest(20L, 3, "14:00", 30, 5L)))));
+
+        assertDoesNotThrow(() -> service.guardar(request, 99L));
+    }
+
+    @Test
     void elEditorMuestraLaVersionSemanalGuardadaParaEsaSemana() {
         PlanSemanal anterior = planFijo(1L);
         PlanSemanal semanal = new PlanSemanal();

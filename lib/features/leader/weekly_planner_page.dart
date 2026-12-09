@@ -50,43 +50,51 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
 
   Future<void> _cargar({bool inicial = false}) async {
     if (mounted) setState(() { _cargando = true; _error = null; });
-    final fechaEditor = _modo == 'SEMANAL' ? _semana : null;
-    final resultados = await Future.wait([
-      _ejercicioService.obtenerEjercicios(),
-      _planService.obtener(fecha: fechaEditor),
-      _recordatorioService.obtenerTodos(soloActivos: true),
-    ]);
+    try {
+      final fechaEditor = _modo == 'SEMANAL' ? _semana : null;
+      final resultados = await Future.wait([
+        _ejercicioService.obtenerEjercicios(),
+        _planService.obtener(fecha: fechaEditor),
+        _recordatorioService.obtenerTodos(soloActivos: true),
+      ]);
 
-    final catalogo = <_EjercicioCatalogo>[];
-    for (final item in (resultados[0] as List<dynamic>).whereType<Map>()) {
-      final id = _asInt(item['id']);
-      final nombre = item['nombre']?.toString().trim() ?? '';
-      if (id > 0 && nombre.isNotEmpty) {
-        catalogo.add(_EjercicioCatalogo(id: id, nombre: nombre, duracion: _asInt(item['duracion'])));
+      final catalogo = <_EjercicioCatalogo>[];
+      for (final item in (resultados[0] as List<dynamic>).whereType<Map>()) {
+        final id = _asInt(item['id']);
+        final nombre = item['nombre']?.toString().trim() ?? '';
+        if (id > 0 && nombre.isNotEmpty) {
+          catalogo.add(_EjercicioCatalogo(id: id, nombre: nombre, duracion: _asInt(item['duracion'])));
+        }
       }
-    }
 
-    final plan = resultados[1] as PlanSemanal;
-    final mapa = <int, List<EjercicioPlanSemanal>>{for (var dia = 1; dia <= 7; dia++) dia: <EjercicioPlanSemanal>[]};
-    for (final dia in plan.dias) {
-      if (dia.diaSemana < 1 || dia.diaSemana > 7) continue;
-      mapa[dia.diaSemana] = List.of(dia.ejercicios);
-    }
-
-    final recordatorios = (resultados[2] as List<RecordatorioGlobal>);
-
-    if (!mounted) return;
-    setState(() {
-      _catalogo = catalogo;
-      _recordatorios = recordatorios;
-      _asignaciones..clear()..addAll(mapa);
-      if (inicial && plan.modo != null) _modo = plan.modo!;
-      if (inicial && plan.semanaInicio != null) {
-        final fecha = DateTime.tryParse(plan.semanaInicio!);
-        if (fecha != null) _semana = _lunesDe(fecha);
+      final plan = resultados[1] as PlanSemanal;
+      final mapa = <int, List<EjercicioPlanSemanal>>{for (var dia = 1; dia <= 7; dia++) dia: <EjercicioPlanSemanal>[]};
+      for (final dia in plan.dias) {
+        if (dia.diaSemana < 1 || dia.diaSemana > 7) continue;
+        mapa[dia.diaSemana] = List.of(dia.ejercicios);
       }
-      _cargando = false;
-    });
+
+      final recordatorios = (resultados[2] as List<RecordatorioGlobal>);
+
+      if (!mounted) return;
+      setState(() {
+        _catalogo = catalogo;
+        _recordatorios = recordatorios;
+        _asignaciones..clear()..addAll(mapa);
+        if (inicial && plan.modo != null) _modo = plan.modo!;
+        if (inicial && plan.semanaInicio != null) {
+          final fecha = DateTime.tryParse(plan.semanaInicio!);
+          if (fecha != null) _semana = _lunesDe(fecha);
+        }
+        _cargando = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'No se pudo cargar el plan semanal: ${_mensajeError(e)}';
+        _cargando = false;
+      });
+    }
   }
 
   Future<void> _cambiarModo(String modo) async {
@@ -209,6 +217,31 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
     });
   }
 
+  /// Una franja se identifica por su hora de inicio y usa la mayor duración
+  /// entre sus ejercicios (igual que el backend). Así el plan no se rechaza
+  /// por "solapamiento" cuando dos ejercicios de la misma hora tienen
+  /// duraciones distintas.
+  void _normalizarDuracionesPorFranja() {
+    for (var dia = 1; dia <= 7; dia++) {
+      final lista = _asignaciones[dia];
+      if (lista == null || lista.isEmpty) continue;
+      final maxPorHora = <String, int>{};
+      for (final item in lista) {
+        final hora = item.hora;
+        if (hora == null) continue;
+        final actual = maxPorHora[hora] ?? 0;
+        if (item.duracionMinutos > actual) maxPorHora[hora] = item.duracionMinutos;
+      }
+      for (var i = 0; i < lista.length; i++) {
+        final hora = lista[i].hora;
+        final max = hora == null ? null : maxPorHora[hora];
+        if (max != null && lista[i].duracionMinutos != max) {
+          lista[i] = lista[i].copyWith(duracionMinutos: max);
+        }
+      }
+    }
+  }
+
   String? _validarAntesDeGuardar() {
     for (var dia = 1; dia <= 7; dia++) {
       final items = _asignaciones[dia] ?? const <EjercicioPlanSemanal>[];
@@ -249,27 +282,38 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
 
   Future<void> _guardar() async {
     if (_guardando) return;
+    _normalizarDuracionesPorFranja();
     final error = _validarAntesDeGuardar();
     if (error != null) {
+      setState(() {});
       _mensaje(error, ok: false);
       return;
     }
     setState(() => _guardando = true);
 
-    final guardado = await _planService.guardar(
-      modo: _modo,
-      semanaInicio: _modo == 'SEMANAL' ? _semana : null,
-      dias: _asignaciones,
-    );
-
-    if (!mounted) return;
-    if (guardado.planId == null && guardado.modo == null && _asignaciones.values.any((l) => l.isNotEmpty)) {
-      // guardar() devuelve planVacio solo si parse falla; pero servicio lanza en error.
-      // mejor recargar
+    try {
+      await _planService.guardar(
+        modo: _modo,
+        semanaInicio: _modo == 'SEMANAL' ? _semana : null,
+        dias: _asignaciones,
+      );
+      if (!mounted) return;
+      _mensaje('Plan semanal guardado. Aplica desde ahora en adelante.');
+      await _cargar();
+    } catch (e) {
+      if (!mounted) return;
+      final texto = _mensajeError(e);
+      setState(() => _error = texto);
+      _mensaje('No se pudo guardar el plan: $texto', ok: false);
+    } finally {
+      if (mounted) setState(() => _guardando = false);
     }
-    setState(() => _guardando = false);
-    _mensaje('Plan semanal guardado. Aplica desde ahora en adelante.');
-    await _cargar();
+  }
+
+  String _mensajeError(Object error) {
+    const prefijo = 'Exception: ';
+    final texto = error.toString();
+    return texto.startsWith(prefijo) ? texto.substring(prefijo.length) : texto;
   }
 
   void _mensaje(String texto, {bool ok = true}) {
@@ -413,7 +457,19 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
           for (final horaKey in horasOrdenadas) ...[
             Padding(
               padding: const EdgeInsets.only(bottom: 6, top: 2),
-              child: Text(horaKey == '__sin_hora__' ? 'Sin hora (debes reasignar)' : 'Franja ${_etiquetaHora(horaKey)} · ${grupos[horaKey]!.first.duracionMinutos} min', style: TextStyle(color: horaKey == '__sin_hora__' ? const Color(0xFFB42323) : brandBlue, fontSize: 11.5, fontWeight: FontWeight.w800)),
+              child: Text(
+                horaKey == '__sin_hora__'
+                    ? 'Sin hora (debes reasignar)'
+                    : 'Franja ${_etiquetaHora(horaKey)} · '
+                        '${grupos[horaKey]!.fold<int>(0, (m, e) => e.duracionMinutos > m ? e.duracionMinutos : m)} min',
+                style: TextStyle(
+                  color: horaKey == '__sin_hora__'
+                      ? const Color(0xFFB42323)
+                      : brandBlue,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
             for (final item in grupos[horaKey]!)
               Container(

@@ -120,6 +120,13 @@ class _LeaderPageState extends State<LeaderPage>
     );
     if (resultado == null) return;
 
+    final candidato = actual?.copyWith(
+      hora: resultado.hora,
+      diasSemana: resultado.diasSemana,
+      mensaje: resultado.mensaje,
+      activo: resultado.activo,
+    );
+
     try {
       if (actual == null) {
         await _recordatorioService.crear(
@@ -129,14 +136,7 @@ class _LeaderPageState extends State<LeaderPage>
           activo: resultado.activo,
         );
       } else {
-        await _recordatorioService.actualizar(
-          actual.copyWith(
-            hora: resultado.hora,
-            diasSemana: resultado.diasSemana,
-            mensaje: resultado.mensaje,
-            activo: resultado.activo,
-          ),
-        );
+        await _recordatorioService.actualizar(candidato!);
       }
       await _cargarDatos();
       if (!mounted) return;
@@ -144,7 +144,25 @@ class _LeaderPageState extends State<LeaderPage>
         actual == null ? 'Recordatorio creado.' : 'Recordatorio actualizado.',
       );
     } catch (e) {
-      _mostrarMensaje(_mensajeError(e), esError: true);
+      if (actual == null || candidato == null || !_esConflictoPlan(e)) {
+        if (!mounted) return;
+        _mostrarMensaje(_mensajeError(e), esError: true);
+        return;
+      }
+      if (!mounted) return;
+      final forzar = await _confirmarQuitarFranjas('actualizarlo');
+      if (!forzar) return;
+      try {
+        await _recordatorioService.actualizar(candidato, forzar: true);
+        await _cargarDatos();
+        if (!mounted) return;
+        _mostrarMensaje(
+          'Recordatorio actualizado y franjas del plan eliminadas.',
+        );
+      } catch (e2) {
+        if (!mounted) return;
+        _mostrarMensaje(_mensajeError(e2), esError: true);
+      }
     }
   }
 
@@ -181,18 +199,53 @@ class _LeaderPageState extends State<LeaderPage>
       if (!mounted) return;
       _mostrarMensaje('Recordatorio eliminado.');
     } catch (e) {
-      _mostrarMensaje(_mensajeError(e), esError: true);
+      if (!mounted) return;
+      if (!_esConflictoPlan(e)) {
+        _mostrarMensaje(_mensajeError(e), esError: true);
+        return;
+      }
+
+      // El backend pide reasignar primero. Ofrecemos eliminar también las
+      // franjas que usan esta hora para que el líder no quede bloqueado.
+      final forzar = await _confirmarQuitarFranjas('eliminarlo');
+      if (!forzar) return;
+
+      try {
+        await _recordatorioService.eliminar(recordatorio.id, forzar: true);
+        await _cargarDatos();
+        if (!mounted) return;
+        _mostrarMensaje('Recordatorio y franjas del plan eliminados.');
+      } catch (e2) {
+        if (!mounted) return;
+        _mostrarMensaje(_mensajeError(e2), esError: true);
+      }
     }
   }
 
   Future<void> _cambiarEstado(RecordatorioGlobal recordatorio) async {
+    final candidato = recordatorio.copyWith(activo: !recordatorio.activo);
     try {
-      await _recordatorioService.actualizar(
-        recordatorio.copyWith(activo: !recordatorio.activo),
-      );
+      await _recordatorioService.actualizar(candidato);
       await _cargarDatos();
     } catch (e) {
-      _mostrarMensaje(_mensajeError(e), esError: true);
+      if (!mounted) return;
+      if (!_esConflictoPlan(e)) {
+        _mostrarMensaje(_mensajeError(e), esError: true);
+        return;
+      }
+      final forzar = await _confirmarQuitarFranjas(
+        recordatorio.activo ? 'desactivarlo' : 'activarlo',
+      );
+      if (!forzar) return;
+      try {
+        await _recordatorioService.actualizar(candidato, forzar: true);
+        await _cargarDatos();
+        if (!mounted) return;
+        _mostrarMensaje('Recordatorio actualizado y franjas del plan eliminadas.');
+      } catch (e2) {
+        if (!mounted) return;
+        _mostrarMensaje(_mensajeError(e2), esError: true);
+      }
     }
   }
 
@@ -216,6 +269,45 @@ class _LeaderPageState extends State<LeaderPage>
     }
     if (msg.contains('sesión') || msg.contains('sesion')) return msg;
     return 'No se pudo completar la acción. Revisa la conexión con el backend.';
+  }
+
+  bool _esConflictoPlan(Object e) {
+    final msg = e.toString();
+    return msg.contains('reasignacion_requerida') ||
+        msg.contains('ejerciciosAsignados');
+  }
+
+  /// El backend bloquea cambios en recordatorios usados por el plan. Pregunta
+  /// al líder si acepta quitar también esas franjas antes de continuar.
+  Future<bool> _confirmarQuitarFranjas(String accion) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Recordatorio en uso'),
+        content: Text(
+          'Este recordatorio tiene ejercicios asignados en el plan semanal. '
+          'Para $accion también se quitarán esas franjas del plan '
+          '(incluidas las versiones anteriores).\n\n'
+          'Las pausas que los usuarios ya registraron no se modifican.\n\n'
+          '¿Continuar?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFB42323),
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Continuar'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
   }
 
   @override

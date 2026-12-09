@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_responsive.dart';
+import '../../data/models/plan_semanal_model.dart';
 import '../../data/services/auth_service.dart';
 import '../../data/services/ejercicio_service.dart';
+import '../../data/services/plan_semanal_service.dart';
 import '../../main.dart';
 import 'exercise_camera_logic.dart';
 import 'exercise_camera_models.dart';
@@ -12,7 +14,17 @@ class ExercisesPage extends StatefulWidget {
   final int? usuarioId;
   final bool? esAdmin;
 
-  const ExercisesPage({super.key, this.usuarioId, this.esAdmin});
+  /// Cuando se indica, la pantalla entra en "modo franja": muestra únicamente
+  /// los ejercicios que el Líder SST asignó para esa hora del día de hoy.
+  /// La hora debe venir en formato HH:mm (la misma que expone el plan).
+  final String? horaFranja;
+
+  const ExercisesPage({
+    super.key,
+    this.usuarioId,
+    this.esAdmin,
+    this.horaFranja,
+  });
 
   @override
   State<ExercisesPage> createState() => _ExercisesPageState();
@@ -20,10 +32,16 @@ class ExercisesPage extends StatefulWidget {
 
 class _ExercisesPageState extends State<ExercisesPage> {
   final EjercicioService _ejercicioService = EjercicioService();
+  final PlanSemanalService _planSemanalService = PlanSemanalService();
 
   List<_EjercicioItem> _ejercicios = [];
   bool _cargando = true;
   bool _sinConexion = false;
+
+  FranjaMetaDia? _franja;
+  Map<int, EjercicioMetaDia> _metaPorEjercicio = const {};
+
+  bool get _modoFranja => widget.horaFranja != null;
 
   int get _usuarioId => widget.usuarioId ?? AuthService.usuarioId;
   bool get _esAdmin => widget.esAdmin ?? AuthService.isAdmin;
@@ -292,6 +310,15 @@ class _ExercisesPageState extends State<ExercisesPage> {
       await AuthService.restoreSession();
     }
 
+    PlanDia? planHoy;
+    if (_modoFranja) {
+      try {
+        planHoy = await _planSemanalService.miMetaHoy();
+      } catch (_) {
+        planHoy = null;
+      }
+    }
+
     final registros = await _ejercicioService.obtenerEjercicios();
     final porNombre = <String, Map<String, dynamic>>{};
     for (final registro in registros.whereType<Map>()) {
@@ -338,11 +365,45 @@ class _ExercisesPageState extends State<ExercisesPage> {
       items.add(_EjercicioItem.fromDb(registro));
     }
 
+    // En modo franja solo se listan los ejercicios que el Líder SST asignó a
+    // esa hora del día. Se respeta el orden definido en el plan.
+    FranjaMetaDia? franja;
+    var lista = items;
+    var metas = const <int, EjercicioMetaDia>{};
+    if (_modoFranja) {
+      if (planHoy != null) {
+        for (final f in planHoy.franjas) {
+          if (f.hora == widget.horaFranja) {
+            franja = f;
+            break;
+          }
+        }
+      }
+      if (franja == null) {
+        lista = [];
+      } else {
+        final ids = franja.ejercicios.map((e) => e.ejercicioId).toSet();
+        final orden = <int, int>{};
+        for (var i = 0; i < franja.ejercicios.length; i++) {
+          orden[franja.ejercicios[i].ejercicioId] = i;
+        }
+        metas = {
+          for (final e in franja.ejercicios) e.ejercicioId: e,
+        };
+        lista = items.where((e) => ids.contains(e.id)).toList()
+          ..sort(
+            (a, b) => (orden[a.id] ?? 999).compareTo(orden[b.id] ?? 999),
+          );
+      }
+    }
+
     if (!mounted) return;
     setState(() {
-      _ejercicios = items;
+      _ejercicios = lista;
+      _franja = franja;
+      _metaPorEjercicio = metas;
       _sinConexion =
-          registros.isEmpty && items.every((ejercicio) => ejercicio.id <= 0);
+          registros.isEmpty && lista.every((ejercicio) => ejercicio.id <= 0);
       _cargando = false;
     });
 
@@ -362,6 +423,8 @@ class _ExercisesPageState extends State<ExercisesPage> {
       return;
     }
 
+    final estabaCompleta = _franja?.completa == true;
+
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -372,11 +435,24 @@ class _ExercisesPageState extends State<ExercisesPage> {
           kind: ejercicio.kind,
           usuarioId: _usuarioId,
           ejercicioId: ejercicio.id,
+          // En modo franja el ejercicio fue asignado por el Líder SST: al
+          // completarlo dentro del horario debe contar para la meta SST,
+          // incluso si es un ejercicio visual/genérico.
+          forzarCuentaSst: _modoFranja,
         ),
       ),
     );
 
-    if (mounted) _cargar();
+    if (mounted) {
+      await _cargar();
+    }
+    if (!mounted) return;
+    if (_modoFranja && !estabaCompleta && _franja?.completa == true) {
+      _mensaje(
+        '¡Franja completada! Cumpliste los ejercicios que asignó tu Líder SST.',
+        ok: true,
+      );
+    }
   }
 
   Future<void> _formulario({_EjercicioItem? ejercicio}) async {
@@ -454,14 +530,14 @@ class _ExercisesPageState extends State<ExercisesPage> {
     return Scaffold(
       backgroundColor: bg,
       appBar: AppBar(
-        title: const Text(
-          'Ejercicios',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: Text(
+          _modoFranja ? 'Mis ejercicios asignados' : 'Ejercicios',
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         backgroundColor: brandNavy,
         foregroundColor: Colors.white,
         actions: [
-          if (_esAdmin)
+          if (_esAdmin && !_modoFranja)
             IconButton(
               tooltip: 'Nuevo ejercicio',
               onPressed: () => _formulario(),
@@ -488,68 +564,83 @@ class _ExercisesPageState extends State<ExercisesPage> {
                   30,
                 ),
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Pausas activas guiadas',
-                              style: TextStyle(
-                                color: textPrimary,
-                                fontSize: 28,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.5,
+                  if (_modoFranja)
+                    _franjaHeader(isDark, textPrimary, textSecondary)
+                  else
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Pausas activas guiadas',
+                                style: TextStyle(
+                                  color: textPrimary,
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.5,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Los ejercicios con detección de movimiento cuentan para SST. '
-                              'El descanso visual y los genéricos solo suman a logros.',
-                              style: TextStyle(color: textSecondary),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: brandBlue.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          '${_ejercicios.length} disponibles',
-                          style: const TextStyle(
-                            color: brandBlue,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
+                              const SizedBox(height: 6),
+                              Text(
+                                'Los ejercicios con detección de movimiento cuentan para SST. '
+                                'El descanso visual y los genéricos solo suman a logros.',
+                                style: TextStyle(color: textSecondary),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
-                    ],
-                  ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: brandBlue.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '${_ejercicios.length} disponibles',
+                            style: const TextStyle(
+                              color: brandBlue,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   if (_sinConexion) ...[
                     const SizedBox(height: 18),
                     _avisoSinConexion(),
                   ],
                   const SizedBox(height: 22),
-                  ..._seccionEjercicios(
-                    'Cuentan para SST',
-                    'Ejercicios con detección de movimiento confirmada.',
-                    _ejercicios.where(_cuentaParaSst).toList(),
-                    isDark,
-                  ),
-                  ..._seccionEjercicios(
-                    'No cuentan para SST',
-                    'Descanso visual y ejercicios genéricos: solo suman a logros.',
-                    _ejercicios.where((e) => !_cuentaParaSst(e)).toList(),
-                    isDark,
-                  ),
+                  if (_modoFranja) ...[
+                    if (_ejercicios.isEmpty)
+                      _sinEjerciciosFranja(isDark, textPrimary, textSecondary)
+                    else
+                      ..._seccionEjercicios(
+                        'Asignados por tu Líder SST',
+                        'Son los únicos ejercicios de esta franja. Complétalos dentro del horario para que cuenten para SST.',
+                        _ejercicios,
+                        isDark,
+                      ),
+                  ] else ...[
+                    ..._seccionEjercicios(
+                      'Cuentan para SST',
+                      'Ejercicios con detección de movimiento confirmada.',
+                      _ejercicios.where(_cuentaParaSst).toList(),
+                      isDark,
+                    ),
+                    ..._seccionEjercicios(
+                      'No cuentan para SST',
+                      'Descanso visual y ejercicios genéricos: solo suman a logros.',
+                      _ejercicios.where((e) => !_cuentaParaSst(e)).toList(),
+                      isDark,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -580,6 +671,179 @@ class _ExercisesPageState extends State<ExercisesPage> {
     );
   }
 
+  String _horaLabel(String hora) {
+    final partes = hora.split(':');
+    if (partes.length < 2) return hora;
+    final h = int.tryParse(partes[0]) ?? 0;
+    final m = int.tryParse(partes[1]) ?? 0;
+    final sufijo = h >= 12 ? 'p. m.' : 'a. m.';
+    final hora12 = h % 12 == 0 ? 12 : h % 12;
+    return '$hora12:${m.toString().padLeft(2, '0')} $sufijo';
+  }
+
+  Widget _franjaHeader(bool isDark, Color textPrimary, Color textSecondary) {
+    final franja = _franja;
+    final color = franja == null
+        ? const Color(0xFFCF3A3A)
+        : (franja.completa
+              ? const Color(0xFF15803D)
+              : (franja.noCumplida
+                    ? const Color(0xFFCF3A3A)
+                    : (franja.activa ? brandBlue : const Color(0xFFF59E0B))));
+    final titulo = franja == null
+        ? 'Sin ejercicios asignados'
+        : 'Franja ${_horaLabel(franja.hora)} · ${franja.duracionMinutos} min';
+    final estado = franja == null
+        ? 'Tu Líder SST no asignó ejercicios a esta hora para hoy.'
+        : (franja.completa
+              ? '¡Franja completada! Cumpliste todos los ejercicios asignados.'
+              : (franja.noCumplida
+                    ? 'Esta franja ya venció. Lo que hagas ahora contará como práctica libre.'
+                    : (franja.activa
+                          ? 'Es tu hora: completa estos ejercicios antes de que termine la franja.'
+                          : 'Esta franja aún no empieza. Si haces los ejercicios ahora, contarán como práctica libre.')));
+    final progreso = franja == null || franja.metaTotal <= 0
+        ? 0.0
+        : (franja.realizadoTotal / franja.metaTotal).clamp(0.0, 1.0);
+    final mm = franja == null || franja.segundosRestantes <= 0
+        ? '00'
+        : (franja.segundosRestantes ~/ 60).toString().padLeft(2, '0');
+    final ss = franja == null || franja.segundosRestantes <= 0
+        ? '00'
+        : (franja.segundosRestantes % 60).toString().padLeft(2, '0');
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: color.withValues(alpha: 0.28)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                franja?.completa == true
+                    ? Icons.check_circle_rounded
+                    : (franja?.noCumplida == true
+                          ? Icons.cancel_rounded
+                          : Icons.assignment_turned_in_rounded),
+                color: color,
+                size: 24,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      titulo,
+                      style: TextStyle(
+                        color: textPrimary,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      estado,
+                      style: TextStyle(
+                        color: textSecondary,
+                        fontSize: 12.5,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (franja != null) ...[
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: progreso,
+                minHeight: 8,
+                backgroundColor: isDark
+                    ? Colors.white.withValues(alpha: 0.12)
+                    : const Color(0xFFE2EBF2),
+                valueColor: AlwaysStoppedAnimation<Color>(color),
+              ),
+            ),
+            const SizedBox(height: 7),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${franja.realizadoTotal} de ${franja.metaTotal} completados',
+                    style: TextStyle(
+                      color: textSecondary,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (franja.activa && !franja.completa)
+                  Text(
+                    'Quedan $mm:$ss',
+                    style: const TextStyle(
+                      color: brandBlue,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _sinEjerciciosFranja(
+    bool isDark,
+    Color textPrimary,
+    Color textSecondary,
+  ) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF111C2E) : Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isDark ? const Color(0xFF24364C) : const Color(0xFFDBEAF3),
+        ),
+      ),
+      child: Column(
+        children: [
+          Icon(Icons.event_available_rounded, color: brandMuted, size: 34),
+          const SizedBox(height: 10),
+          Text(
+            'No hay ejercicios para mostrar en esta franja',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: textPrimary,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Si tu Líder SST te asignó ejercicios a esta hora, actualiza la '
+            'pantalla. Si el problema continúa, contacta a tu Líder SST.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: textSecondary, fontSize: 12.5),
+          ),
+        ],
+      ),
+    );
+  }
+
   bool _cuentaParaSst(_EjercicioItem ejercicio) {
     final kind = kindFor(ejercicio.nombre);
     return kind != ExerciseKind.visual && kind != ExerciseKind.other;
@@ -593,7 +857,8 @@ class _ExercisesPageState extends State<ExercisesPage> {
   ) {
     if (ejercicios.isEmpty) return const [];
 
-    final esSst = titulo == 'Cuentan para SST';
+    final esSst =
+        titulo == 'Cuentan para SST' || titulo == 'Asignados por tu Líder SST';
     final color = esSst ? brandTeal : const Color(0xFFF59E0B);
     final textPrimary = isDark ? Colors.white : brandNavy;
     final textSecondary = isDark ? const Color(0xFFCBD5E1) : brandMuted;
@@ -639,8 +904,10 @@ class _ExercisesPageState extends State<ExercisesPage> {
   Widget _card(_EjercicioItem ejercicio, bool isDark) {
     final card = isDark ? const Color(0xFF111C2E) : Colors.white;
     final border = isDark ? const Color(0xFF24364C) : const Color(0xFFDBEAF3);
-    final cuentaSst = _cuentaParaSst(ejercicio);
+    final cuentaSst = _modoFranja || _cuentaParaSst(ejercicio);
     final compact = AppResponsive.isCompact(context);
+    final meta = _metaPorEjercicio[ejercicio.id];
+    final completado = meta?.cumplido == true;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -719,6 +986,14 @@ class _ExercisesPageState extends State<ExercisesPage> {
                         'Sin guardar',
                         const Color(0xFFCF3A3A),
                       ),
+                    if (meta != null)
+                      _chip(
+                        completado
+                            ? Icons.check_circle_rounded
+                            : Icons.flag_rounded,
+                        '${meta.realizado} de ${meta.cantidad}',
+                        completado ? const Color(0xFF15803D) : brandBlue,
+                      ),
                   ],
                 ),
               ],
@@ -728,9 +1003,18 @@ class _ExercisesPageState extends State<ExercisesPage> {
           Column(
             children: [
               FilledButton.icon(
-                onPressed: () => _iniciar(ejercicio),
-                icon: Icon(Icons.play_arrow_rounded, size: compact ? 18 : 20),
-                label: const Text('Iniciar'),
+                onPressed: completado ? null : () => _iniciar(ejercicio),
+                icon: Icon(
+                  completado
+                      ? Icons.check_rounded
+                      : Icons.play_arrow_rounded,
+                  size: compact ? 18 : 20,
+                ),
+                label: Text(
+                  completado
+                      ? 'Completado'
+                      : (_modoFranja ? 'Hacer' : 'Iniciar'),
+                ),
                 style: FilledButton.styleFrom(
                   backgroundColor: brandBlue,
                   foregroundColor: Colors.white,
@@ -744,7 +1028,7 @@ class _ExercisesPageState extends State<ExercisesPage> {
                   ),
                 ),
               ),
-              if (_esAdmin)
+              if (_esAdmin && !_modoFranja)
                 PopupMenuButton<String>(
                   tooltip: 'Gestionar ejercicio',
                   onSelected: (value) {

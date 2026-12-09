@@ -25,6 +25,11 @@ class ExerciseCameraPage extends StatefulWidget {
   final int usuarioId;
   final int ejercicioId;
 
+  /// Cuando el ejercicio fue asignado por el Líder SST dentro de una franja,
+  /// debe contar para la meta SST aunque su tipo sea visual/genérico. El
+  /// backend igual valida que se haya hecho dentro del horario asignado.
+  final bool forzarCuentaSst;
+
   const ExerciseCameraPage({
     super.key,
     required this.nombre,
@@ -33,6 +38,7 @@ class ExerciseCameraPage extends StatefulWidget {
     this.kind,
     required this.usuarioId,
     required this.ejercicioId,
+    this.forzarCuentaSst = false,
   });
 
   @override
@@ -2469,8 +2475,9 @@ class _ExerciseCameraPageState extends State<ExerciseCameraPage> {
     }
 
     // Solo los movimientos con detección confirmada cuentan para SST.
-    // Los ejercicios visuales/genericos se guardan como actividad adicional.
-    final tipo = _showsAvatar
+    // Los ejercicios visuales/genericos se guardan como actividad adicional,
+    // salvo que hayan sido asignados por el Líder SST en una franja.
+    final tipo = (widget.forzarCuentaSst || _showsAvatar)
         ? ActivityTypes.detectedExercise
         : ActivityTypes.additionalRoutine;
 

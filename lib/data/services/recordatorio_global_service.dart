@@ -30,15 +30,20 @@ class RecordatorioGlobalService {
     return RecordatorioGlobal.fromJson(data as Map<String, dynamic>);
   }
 
-  Future<RecordatorioGlobal> actualizar(RecordatorioGlobal recordatorio) async {
+  Future<RecordatorioGlobal> actualizar(
+    RecordatorioGlobal recordatorio, {
+    bool forzar = false,
+  }) async {
+    final query = forzar ? '?forzar=true' : '';
     final data = await ApiClient.put(
-      '/recordatorios-globales/${recordatorio.id}',
+      '/recordatorios-globales/${recordatorio.id}$query',
       recordatorio.toJson(),
     );
     return RecordatorioGlobal.fromJson(data as Map<String, dynamic>);
   }
 
-  Future<void> eliminar(int id) async {
-    await ApiClient.delete('/recordatorios-globales/$id');
+  Future<void> eliminar(int id, {bool forzar = false}) async {
+    final query = forzar ? '?forzar=true' : '';
+    await ApiClient.delete('/recordatorios-globales/$id$query');
   }
 }

@@ -9,6 +9,7 @@ import java.util.Set;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -74,9 +75,11 @@ public class RecordatorioGlobalController {
     }
 
     @PutMapping("/{id}")
+    @Transactional
     public ResponseEntity<?> update(
             @PathVariable Long id,
             @RequestBody RecordatorioGlobal cambios,
+            @RequestParam(defaultValue = "false") boolean forzar,
             HttpServletRequest request) {
         roleGuard.requireRole(request, RoleService.LIDER_SST);
 
@@ -117,14 +120,17 @@ public class RecordatorioGlobalController {
             if (cambioImpactaPlan) {
                 List<PlanEjercicio> afectados = planEjercicioRepository.findByRecordatorioGlobalId(id);
                 if (!afectados.isEmpty()) {
-                    // Bloquear cambios silenciosos: el líder debe reasignar.
-                    long planes = afectados.stream().map(PlanEjercicio::getPlanId).filter(java.util.Objects::nonNull).distinct().count();
-                    return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
-                            "error", "reasignacion_requerida",
-                            "message", "Este recordatorio tiene " + afectados.size()
-                                    + " ejercicio(s) asignado(s) en el plan semanal (" + planes
-                                    + " versión/es). Reasigna esos ejercicios a otra franja antes de cambiar la hora, los días o desactivarlo.",
-                            "ejerciciosAsignados", afectados.size()));
+                    if (!forzar) {
+                        // Bloquear cambios silenciosos: el líder debe reasignar.
+                        long planes = afectados.stream().map(PlanEjercicio::getPlanId).filter(java.util.Objects::nonNull).distinct().count();
+                        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                                "error", "reasignacion_requerida",
+                                "message", "Este recordatorio tiene " + afectados.size()
+                                        + " ejercicio(s) asignado(s) en el plan semanal (" + planes
+                                        + " versión/es). Reasigna esos ejercicios a otra franja antes de cambiar la hora, los días o desactivarlo.",
+                                "ejerciciosAsignados", afectados.size()));
+                    }
+                    planEjercicioRepository.deleteAll(afectados);
                 }
             }
 
@@ -133,19 +139,27 @@ public class RecordatorioGlobalController {
     }
 
     @DeleteMapping("/{id}")
+    @Transactional
     public ResponseEntity<?> delete(
             @PathVariable Long id,
+            @RequestParam(defaultValue = "false") boolean forzar,
             HttpServletRequest request) {
         roleGuard.requireRole(request, RoleService.LIDER_SST);
 
         return repository.findById(id).map(recordatorio -> {
             List<PlanEjercicio> afectados = planEjercicioRepository.findByRecordatorioGlobalId(id);
             if (!afectados.isEmpty()) {
-                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
-                        "error", "reasignacion_requerida",
-                        "message", "No puedes eliminar este recordatorio porque tiene " + afectados.size()
-                                + " ejercicio(s) asignado(s) en el plan semanal. Reasígnalos a otra franja primero.",
-                        "ejerciciosAsignados", afectados.size()));
+                if (!forzar) {
+                    return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                            "error", "reasignacion_requerida",
+                            "message", "No puedes eliminar este recordatorio porque tiene " + afectados.size()
+                                    + " ejercicio(s) asignado(s) en el plan semanal. Reasígnalos a otra franja primero.",
+                            "ejerciciosAsignados", afectados.size()));
+                }
+                // El líder confirmó: se eliminan también las franjas que usaban
+                // esta hora en todas las versiones del plan. Las pausas ya
+                // registradas conservan su propio planEjercicioId.
+                planEjercicioRepository.deleteAll(afectados);
             }
             repository.delete(recordatorio);
             return ResponseEntity.ok().<Void>build();

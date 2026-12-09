@@ -18,6 +18,10 @@ class ReminderService {
   static final GlobalKey<ScaffoldMessengerState> messengerKey =
       GlobalKey<ScaffoldMessengerState>();
 
+  /// Lo registra la pantalla principal para abrir la vista de la franja
+  /// asignada cuando el usuario toca "Hacer ejercicios" en el aviso.
+  static void Function(String hora)? onAbrirFranja;
+
   final HorarioService _horarioService = HorarioService();
   final RecordatorioGlobalService _recordatorioGlobalService =
       RecordatorioGlobalService();
@@ -143,6 +147,7 @@ class ReminderService {
           hour: hora,
           minute: minuto,
           dias: dias,
+          payload: 'franja:${global.hora}',
         ),
       );
     }
@@ -234,7 +239,16 @@ class ReminderService {
                   messenger.hideCurrentMaterialBanner();
                 }
               },
-              child: const Text('Entendido'),
+              child: const Text('Después'),
+            ),
+            TextButton(
+              onPressed: () {
+                if (token == _bannerToken) {
+                  messenger.hideCurrentMaterialBanner();
+                }
+                ReminderService.onAbrirFranja?.call(recordatorio.hora);
+              },
+              child: const Text('Hacer ejercicios'),
             ),
           ],
         ),

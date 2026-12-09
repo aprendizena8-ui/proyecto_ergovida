@@ -70,7 +70,7 @@ class PlanSemanalService {
           },
       ],
     };
-    final data = await ApiClient.post('/plan-semanal', body);
+    final data = await ApiClient.put('/plan-semanal', body);
     if (data is Map<String, dynamic>) return PlanSemanal.fromJson(data);
     if (data is Map) return PlanSemanal.fromJson(Map<String, dynamic>.from(data));
     return const PlanSemanal(planId: null, modo: null, semanaInicio: null, vigenteDesde: null, dias: []);

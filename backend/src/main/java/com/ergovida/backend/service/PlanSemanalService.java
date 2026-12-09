@@ -462,7 +462,7 @@ public class PlanSemanalService {
 
             List<PlanSemanalRequest.EjercicioRequest> ejercicios = dia.ejercicios() == null ? List.of() : dia.ejercicios();
             Set<String> claves = new HashSet<>();
-            Set<String> horasDelDia = new HashSet<>();
+            Map<LocalTime, Integer> franjasPorHora = new LinkedHashMap<>();
 
             for (PlanSemanalRequest.EjercicioRequest item : ejercicios) {
                 if (item == null || item.ejercicioId() == null) {
@@ -485,16 +485,17 @@ public class PlanSemanalService {
                             "El ejercicio " + item.ejercicioId() + " está repetido en la franja " + hora
                                     + " del día " + dia.diaSemana());
                 }
-                horasDelDia.add(hora + "|" + duracion);
+                franjasPorHora.merge(hora, duracion, Math::max);
             }
 
-            // Validar solapamiento de franjas del día.
+            // Validar solapamiento de franjas del día. La franja se identifica
+            // por su hora de inicio y usa la mayor duración del grupo, igual
+            // que construirFranjas(); de lo contrario dos ejercicios de la
+            // misma franja con duraciones distintas se marcarían como solape.
             List<LocalTime[]> franjas = new ArrayList<>();
-            for (String h : horasDelDia) {
-                String[] partes = h.split("\\|");
-                LocalTime inicio = LocalTime.parse(partes[0]);
-                int dur = Integer.parseInt(partes[1]);
-                franjas.add(new LocalTime[] { inicio, inicio.plusMinutes(dur) });
+            for (Map.Entry<LocalTime, Integer> entry : franjasPorHora.entrySet()) {
+                LocalTime inicio = entry.getKey();
+                franjas.add(new LocalTime[] { inicio, inicio.plusMinutes(entry.getValue()) });
             }
             franjas.sort(Comparator.comparing(a -> a[0]));
             for (int i = 1; i < franjas.size(); i++) {
