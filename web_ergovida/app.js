@@ -5,7 +5,7 @@
 // https://drive.google.com/uc?export=download&id=ID_DEL_ARCHIVO
 const URL_APK = 'https://drive.google.com/uc?export=download&id=1cekw_BqFLqrKtqG4-6lOj9ipmETj3zas';
 // URL de la app desplegada en la web (reemplaza el dominio de ejemplo).
-const URL_WEB = 'https://github.com/aprendizena8-ui/proyecto_ergovida/releases/download/v1.0.0-desktop-zip/ErgoVida-Windows-v1.0.0.zip.zip';
+const URL_WEB = 'https://github.com/aprendizena8-ui/proyecto_ergovida/releases/download/v1.0.0-desktop-zip/ErgoVida-Windows-v1.0.0.zip';
 const SITE_URL = 'https://ejemplo.com/ergovida/'; // usado para el canonical
 /* ========================================================================= */
 
